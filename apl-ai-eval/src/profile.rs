@@ -1,23 +1,23 @@
-//! APL/AI-Eval v1.0 profile per apl-ai-eval-profile.md.
+//! APL/AI-Eval v1.0 profile per the APL/AI-Eval profile.
 
-use apl_core::core::bridge::Bridge;
-use apl_core::core::claim::Claim;
-use apl_core::core::frame::Frame;
-use apl_core::core::relation::RelationQuery;
-use apl_core::profile::trait_def::{BridgeCheckResult, Profile, ProfileCheckResult};
+use apl_protocol_core::core::bridge::Bridge;
+use apl_protocol_core::core::claim::Claim;
+use apl_protocol_core::core::frame::Frame;
+use apl_protocol_core::core::relation::RelationQuery;
+use apl_protocol_core::profile::trait_def::{BridgeCheckResult, Profile, ProfileCheckResult};
 
 use crate::bridge;
 use crate::claim;
 use crate::frame;
 
-/// Allowed aspect identifiers for the APL/AI-Eval profile (apl-ai-eval-profile.md §3.4, §5.4).
+/// Allowed aspect identifiers for the APL/AI-Eval profile (the APL/AI-Eval profile).
 pub(crate) const AI_EVAL_ALLOWED_ASPECTS: &[&str] =
     &["accuracy", "judge-score", "pass-rate", "tool-success-rate"];
 
-/// Allowed unit strings for statement content (apl-ai-eval-profile.md §6.1).
+/// Allowed unit strings for statement content (the APL/AI-Eval profile).
 pub(crate) const AI_EVAL_ALLOWED_UNITS: &[&str] = &["fraction", "percent", "points"];
 
-/// Required exclusion markers that every AI-Eval frame MUST carry (apl-ai-eval-profile.md §5.5).
+/// Required exclusion markers that every AI-Eval frame MUST carry (the APL/AI-Eval profile).
 pub(crate) const AI_EVAL_REQUIRED_EXCLUSIONS: &[&str] = &[
     "no-production-readiness-claim",
     "no-deployment-safety-claim",
@@ -27,14 +27,14 @@ pub(crate) const AI_EVAL_REQUIRED_EXCLUSIONS: &[&str] = &[
 /// The `APL/AI-Eval v1.0` profile.
 ///
 /// Implements the claim-level, frame-level, cross-check, and pairwise relation
-/// hooks defined in `apl-ai-eval-profile.md`. The profile is stateless: a single
+/// hooks defined in the APL/AI-Eval profile. The profile is stateless: a single
 /// shared instance can be used across threads and across many verification calls.
 ///
 /// # Example
 ///
 /// ```
 /// use apl_ai_eval::AiEvalProfile;
-/// use apl_core::profile::trait_def::Profile;
+/// use apl_protocol_core::profile::trait_def::Profile;
 ///
 /// let profile = AiEvalProfile;
 /// assert_eq!(profile.id(), "apl/ai-eval/v1.0");
@@ -47,7 +47,7 @@ impl Profile for AiEvalProfile {
         "apl/ai-eval/v1.0"
     }
 
-    /// Claim-level checks per apl-ai-eval-profile.md §§3-4, §6, §8.
+    /// Claim-level checks per the APL/AI-Eval profile.
     ///
     /// # Errors
     ///
@@ -56,7 +56,7 @@ impl Profile for AiEvalProfile {
         claim::check_claim(c)
     }
 
-    /// Frame-level checks per apl-ai-eval-profile.md §5, §8.
+    /// Frame-level checks per the APL/AI-Eval profile.
     ///
     /// # Errors
     ///
@@ -65,7 +65,7 @@ impl Profile for AiEvalProfile {
         frame::check_frame(f)
     }
 
-    /// Joint claim+frame cross-check per apl-ai-eval-profile.md §5.4 and §6.2.
+    /// Joint claim+frame cross-check per the APL/AI-Eval profile.
     ///
     /// Enforces aspect alignment (`frame.aspect[0] == claim.aspect_refs[0]`) and
     /// benchmark_id equality (`claim.statement.content.benchmark_id ==
@@ -78,7 +78,7 @@ impl Profile for AiEvalProfile {
         claim::cross_check(c, f)
     }
 
-    /// Pairwise profile gate per apl-ai-eval-profile.md §7.1.
+    /// Pairwise profile gate per the APL/AI-Eval profile.
     ///
     /// Enforces that `query.predicate == "score"`, `query.relation_type` is in
     /// `{"score-delta", "repeatability-check"}`, and both `left_aspects` and
@@ -99,7 +99,7 @@ impl Profile for AiEvalProfile {
         claim::check_pairwise_relation(left, right, left_frame, right_frame, query)
     }
 
-    /// Bridge applicability check per apl-ai-eval-profile.md §7.7.
+    /// Bridge applicability check per the APL/AI-Eval profile.
     ///
     /// # Errors
     ///
@@ -123,11 +123,11 @@ impl Profile for AiEvalProfile {
 #[cfg(test)]
 mod mod_tests {
     use super::*;
-    use apl_core::core::bridge::Bridge;
-    use apl_core::core::claim::Claim;
-    use apl_core::core::frame::Frame;
-    use apl_core::core::relation::RelationQuery;
-    use apl_core::profile::trait_def::Profile;
+    use apl_protocol_core::core::bridge::Bridge;
+    use apl_protocol_core::core::claim::Claim;
+    use apl_protocol_core::core::frame::Frame;
+    use apl_protocol_core::core::relation::RelationQuery;
+    use apl_protocol_core::profile::trait_def::Profile;
     use serde_json::json;
 
     fn h(b: u8) -> String {

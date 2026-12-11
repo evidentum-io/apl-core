@@ -1,6 +1,6 @@
 {
   "name": "bridged-comparable",
-  "description": "Two core receipts with different frames, bridged by a core-valid bridge whose source and target frames match. Both sides are core-valid. The bridge resolves from the bridge resolver. Expected: bridged-comparable.",
+  "description": "Two core receipts with different frames, bridged by a core-valid bridge whose source and target frames match. Both sides are core-valid. The bridge is supplied through the supplied bridges input (the bridge resolver is empty). Expected: bridged-comparable.",
   "source": "fabricated — two core receipts with different frames + valid bridge",
   "left": {
     "metadata_apl": {

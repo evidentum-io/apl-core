@@ -1,31 +1,30 @@
-//! `CarrierVerifier` trait declaration per `apl-spec.md §15.1`.
+//! `CarrierVerifier` trait declaration.
 //!
-//! apl-core declares only the trait. The reference impl lives in `apl-cli` and
+//! apl-protocol-core declares only the trait. The reference impl lives in `apl-cli` and
 //! delegates to `atl_core::verify_receipt`.
 //!
 //! # Critical Design Constraint
 //!
-//! Per `apl-spec.md §15.1`: "Compatible APL-on-ATL verifier MUST rely on
-//! external carrier verifier as a black box and MUST NOT override ATL
-//! cryptographic verification inside APL layer."
+//! A compatible APL-on-ATL verifier MUST rely on an external carrier verifier as a
+//! black box and MUST NOT override ATL cryptographic verification inside the APL layer.
 //!
-//! apl-core consumes [`CarrierVerifier::verify_carrier`] as an opaque
+//! apl-protocol-core consumes [`CarrierVerifier::verify_carrier`] as an opaque
 //! boolean-plus-payload function and **never** inspects the carrier format.
 
 use serde_json::Value;
 
-/// Result of a carrier verification call per `apl-spec.md §15.1`.
+/// Result of a carrier verification call.
 ///
-/// This type is the full contract between apl-core and any carrier layer.
-/// apl-core MUST NOT peek into the carrier format beyond what this enum
+/// This type is the full contract between apl-protocol-core and any carrier layer.
+/// apl-protocol-core MUST NOT peek into the carrier format beyond what this enum
 /// exposes.
 #[derive(Debug, Clone)]
 pub enum CarrierOutcome {
     /// Carrier proof verified successfully.
     ///
     /// `payload` is the carrier payload (may be empty bytes).
-    /// `metadata` is the authoritative metadata object from which apl-core
-    /// will extract `metadata.apl` (`§15.1`, `§15.2`).
+    /// `metadata` is the authoritative metadata object from which apl-protocol-core
+    /// will extract `metadata.apl`.
     Valid {
         /// Carrier payload bytes, passed through opaquely.
         payload: Vec<u8>,
@@ -35,18 +34,18 @@ pub enum CarrierOutcome {
 
     /// Carrier proof failed verification.
     ///
-    /// apl-core MUST stop APL validation and return `apl-invalid` with
+    /// apl-protocol-core MUST stop APL validation and return `apl-invalid` with
     /// `FailureClass::CarrierFailure`.
     Invalid {
-        /// Optional diagnostic string from the carrier layer. apl-core does
+        /// Optional diagnostic string from the carrier layer. apl-protocol-core does
         /// NOT parse this; it is for logging only.
         reason: Option<String>,
     },
 }
 
-/// The carrier verification interface per `apl-spec.md §15.1`.
+/// The carrier verification interface.
 ///
-/// apl-core ships only the trait. `apl-cli` provides the reference impl that
+/// apl-protocol-core ships only the trait. `apl-cli` provides the reference impl that
 /// delegates to `atl_core::verify_receipt`.
 ///
 /// # Contract
@@ -72,9 +71,6 @@ mod carrier_tests {
     use super::*;
 
     /// Extracts `(payload, metadata)` from a `Valid` outcome; panics on `Invalid`.
-    ///
-    /// Using a named helper keeps test bodies free of match-arms, which avoids
-    /// llvm-cov flagging the unreachable else-branch of every `if let` as uncovered.
     #[track_caller]
     fn unwrap_valid(outcome: CarrierOutcome) -> (Vec<u8>, serde_json::Value) {
         match outcome {
@@ -113,7 +109,7 @@ mod carrier_tests {
         }
     }
 
-    /// AC1, AC9: Trait is object-safe and usable via `&dyn CarrierVerifier`.
+    /// Trait is object-safe and usable via `&dyn CarrierVerifier`.
     #[test]
     fn trait_is_object_safe() {
         let v: &dyn CarrierVerifier = &AlwaysValid;
@@ -128,7 +124,7 @@ mod carrier_tests {
         ));
     }
 
-    /// AC9: Usable as `Box<dyn CarrierVerifier>` (trait object on heap).
+    /// Usable as `Box<dyn CarrierVerifier>` (trait object on heap).
     #[test]
     fn boxed_dyn_carrier_verifier() {
         let boxed: Box<dyn CarrierVerifier> = Box::new(AlwaysValid);
@@ -137,7 +133,7 @@ mod carrier_tests {
         assert_eq!(metadata, serde_json::json!({}));
     }
 
-    /// AC2: `CarrierOutcome::Valid` carries both `payload: Vec<u8>` and
+    /// `CarrierOutcome::Valid` carries both `payload: Vec<u8>` and
     /// `metadata: Value`.
     #[test]
     fn valid_carries_payload_and_metadata() {
@@ -157,7 +153,7 @@ mod carrier_tests {
         assert_eq!(metadata, serde_json::json!({ "apl": { "version": "1.0" } }));
     }
 
-    /// AC3: `CarrierOutcome::Invalid` carries an optional reason.
+    /// `CarrierOutcome::Invalid` carries an optional reason.
     #[test]
     fn invalid_carries_optional_reason() {
         struct InvalidWithReason;
@@ -179,16 +175,14 @@ mod carrier_tests {
         assert!(reason2.is_none());
     }
 
-    /// Exercises the panic arm of `unwrap_valid` — ensures the helper's
-    /// `Invalid` branch is reached and the test framework sees a deliberate panic.
+    /// `unwrap_valid` panics when given an `Invalid` outcome.
     #[test]
     #[should_panic(expected = "expected Valid")]
     fn unwrap_valid_panics_on_invalid() {
         unwrap_valid(CarrierOutcome::Invalid { reason: None });
     }
 
-    /// Exercises the panic arm of `unwrap_invalid` — ensures the helper's
-    /// `Valid` branch is reached and the test framework sees a deliberate panic.
+    /// `unwrap_invalid` panics when given a `Valid` outcome.
     #[test]
     #[should_panic(expected = "expected Invalid")]
     fn unwrap_invalid_panics_on_valid() {

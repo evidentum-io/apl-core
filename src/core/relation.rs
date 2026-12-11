@@ -1,10 +1,10 @@
-//! Pairwise relation query parsing per `apl-relation-spec.md §3.1`.
+//! Pairwise relation query parsing.
 //!
 //! This module implements structural-and-typing validation for the
 //! `RelationQuery` input to the pairwise verifier.  It does **not** perform
 //! subset checks against claim `aspect_refs`, or predicate / relation-type
-//! matching against receipts — those belong to the 19-step pairwise algorithm
-//! in RELATION-1.
+//! matching against receipts — those belong to the pairwise algorithm
+//! in `evaluate_relation`.
 //!
 //! # Critical contract
 //!
@@ -20,16 +20,16 @@ use serde_json::Value;
 // Public data structures
 // ---------------------------------------------------------------------------
 
-/// Pairwise relation query per `apl-relation-spec.md §3.1`.
+/// Pairwise relation query.
 ///
 /// [`RelationQuery::parse`] guarantees structural-and-typing validity; because
 /// the fields are public, [`RelationQuery::validate`] re-checks the same rules
 /// for hand-built values.  Subset and match checks against claim data are
-/// performed by RELATION-1 (steps 4–7 of the pairwise algorithm).
+/// performed by `evaluate_relation` (the aspect-subset and predicate-match preconditions of the pairwise algorithm).
 ///
 /// # Ordering
 ///
-/// `left_aspects` and `right_aspects` preserve input ordering.  RELATION-1
+/// `left_aspects` and `right_aspects` preserve input ordering.  `evaluate_relation`
 /// converts them to sets at check time; the ordering here is retained for
 /// deterministic diagnostics only.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,8 +50,8 @@ pub struct RelationQuery {
 
 /// Parse errors for [`RelationQuery`].
 ///
-/// Each variant maps to exactly one invalidity condition from
-/// `apl-relation-spec.md §3.1`.  RELATION-1 translates these into
+/// Each variant maps to exactly one invalidity condition of a relation query.
+/// `evaluate_relation` translates these into
 /// `FailureClass` and `Diagnostic` entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RelationQueryParseError {
@@ -88,7 +88,7 @@ impl RelationQuery {
     ///
     /// This method validates only the query itself (types, non-emptiness,
     /// uniqueness).  Subset / match checks against claims are performed by
-    /// RELATION-1 in steps 4–7 of the pairwise algorithm.
+    /// `evaluate_relation` in the aspect-subset and predicate-match preconditions of the pairwise algorithm.
     ///
     /// # Errors
     ///
@@ -98,7 +98,7 @@ impl RelationQuery {
     /// # Examples
     ///
     /// ```
-    /// use apl_core::core::relation::{RelationQuery, RelationQueryParseError};
+    /// use apl_protocol_core::core::relation::{RelationQuery, RelationQueryParseError};
     /// use serde_json::json;
     ///
     /// let v = json!({
@@ -166,7 +166,7 @@ impl RelationQuery {
     /// Check the structural invariants of an already constructed query.
     ///
     /// All fields are public, so a query built without [`RelationQuery::parse`]
-    /// may violate the rules of `apl-relation-spec.md §3.1`. This is the
+    /// may violate the query rules. This is the
     /// single check of those rules: the pairwise verifier calls it on every
     /// query it receives.
     ///
@@ -179,7 +179,7 @@ impl RelationQuery {
     /// # Examples
     ///
     /// ```
-    /// use apl_core::core::relation::{RelationQuery, RelationQueryParseError};
+    /// use apl_protocol_core::core::relation::{RelationQuery, RelationQueryParseError};
     ///
     /// let q = RelationQuery {
     ///     left_aspects: vec![],

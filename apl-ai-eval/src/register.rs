@@ -1,6 +1,6 @@
 //! Registration of AI-Eval profile diagnostic codes.
 //!
-//! Downstream applications that deserialize [`apl_core::diagnostics::DiagnosticCode`]
+//! Downstream applications that deserialize [`apl_protocol_core::diagnostics::DiagnosticCode`]
 //! values from AI-Eval JSON output MUST call [`register`] once at startup,
 //! before any deserialization takes place. The simplest placement is at the
 //! top of `main()` or in a `#[ctor]`-style init if the runtime supports it.
@@ -22,14 +22,14 @@ use crate::diagnostics::{
     APL_AI_EVAL_QUERY_RIGHT_ASPECTS_CARDINALITY_INVALID, APL_AI_EVAL_RELATION_TYPE_INVALID,
 };
 
-/// Register all AI-Eval profile diagnostic codes into the apl-core whitelist
+/// Register all AI-Eval profile diagnostic codes into the apl-protocol-core whitelist
 /// registry.
 ///
 /// Must be called once at application startup before any deserialization of
 /// `DiagnosticCode` values that originate from AI-Eval JSON output. Calling
 /// this function multiple times is safe and idempotent.
 pub fn register() {
-    apl_core::diagnostics::register_diagnostic_codes(&[
+    apl_protocol_core::diagnostics::register_diagnostic_codes(&[
         APL_AI_EVAL_BRIDGE_KIND_INVALID.as_str(),
         APL_AI_EVAL_BRIDGE_SOURCE_ASPECT_MISMATCH.as_str(),
         APL_AI_EVAL_BRIDGE_TARGET_ASPECT_MISMATCH.as_str(),

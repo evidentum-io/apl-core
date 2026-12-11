@@ -1,6 +1,6 @@
 {
   "name": "semantic-linkage-failure",
-  "description": "Receipt where claim.aspect_refs contains 'robustness' but the frame.aspect only lists 'accuracy'. The aspect ref is not in the resolved frame — apl-spec.md §10.5 semantic linkage failure.",
+  "description": "Receipt where claim.aspect_refs contains 'robustness' but the frame.aspect only lists 'accuracy'. The aspect ref is not in the resolved frame: a semantic linkage failure.",
   "source": "fabricated — aspect_ref not in frame.aspect",
   "metadata_apl": {
     "version": "1.0",

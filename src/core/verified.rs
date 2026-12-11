@@ -1,4 +1,4 @@
-//! Opaque proof token produced by a successful CORE-VERIFY-1 run.
+//! Opaque proof token produced by a successful `verify_receipt` run.
 //!
 //! The only way to obtain a [`VerifiedReceipt`] is via [`crate::core::verify::verify_receipt`].
 //! External callers cannot construct one directly because all fields are private.
@@ -7,7 +7,7 @@
 //!
 //! # Profile Conformance
 //!
-//! A `VerifiedReceipt` proves that the receipt passed CORE-VERIFY-1. It does NOT
+//! A `VerifiedReceipt` proves that the receipt passed `verify_receipt`. It does NOT
 //! prove profile conformance. When [`crate::core::evaluate::evaluate_relation`] is
 //! invoked with an active profile, that profile's per-side hooks (`check_claim`,
 //! `check_frame`, `cross_check`) are re-run on both sides at pairwise time,
@@ -17,7 +17,7 @@ use crate::core::claim::Claim;
 use crate::core::frame::Frame;
 use crate::core::output::VerifierOutput;
 
-/// Opaque proof that a receipt passed CORE-VERIFY-1.
+/// Opaque proof that a receipt passed `verify_receipt`.
 ///
 /// The only way to obtain a `VerifiedReceipt` is via `verify_receipt` (its
 /// variant that returns `(VerifierOutput, Option<VerifiedReceipt>)`). External
@@ -47,7 +47,7 @@ impl VerifiedReceipt {
         }
     }
 
-    /// Return a reference to the `VerifierOutput` from CORE-VERIFY-1.
+    /// Return a reference to the `VerifierOutput` from `verify_receipt`.
     #[must_use]
     pub fn output(&self) -> &VerifierOutput {
         &self.output

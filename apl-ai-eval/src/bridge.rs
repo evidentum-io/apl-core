@@ -1,13 +1,13 @@
-//! AI-Eval bridge applicability algorithm per apl-ai-eval-profile.md §7.7.
-//! Profile-specific diagnostics per §7.8.
+//! AI-Eval bridge applicability algorithm per the APL/AI-Eval profile.
+//! Profile-specific diagnostics.
 
 use serde_json::Value;
 
-use apl_core::core::bridge::Bridge;
-use apl_core::core::frame::{Frame, StringOrObject};
-use apl_core::core::jcs::{canonical_equal, canonical_equal_after_strip};
-use apl_core::core::relation::RelationQuery;
-use apl_core::profile::trait_def::BridgeCheckResult;
+use apl_protocol_core::core::bridge::Bridge;
+use apl_protocol_core::core::frame::{Frame, StringOrObject};
+use apl_protocol_core::core::jcs::{canonical_equal, canonical_equal_after_strip};
+use apl_protocol_core::core::relation::RelationQuery;
+use apl_protocol_core::profile::trait_def::BridgeCheckResult;
 
 use crate::diagnostics::{
     APL_AI_EVAL_BRIDGE_ASPECT_FAMILY_MISMATCH, APL_AI_EVAL_BRIDGE_GRADER_MISMATCH,
@@ -19,13 +19,13 @@ use crate::diagnostics::{
 use crate::frame::check_frame as check_ai_eval_frame_conformance;
 
 // APL Core pairwise diagnostic used in the defensive frame-match step.
-use apl_core::diagnostics::APL_BRIDGE_FRAME_MISMATCH;
+use apl_protocol_core::diagnostics::APL_BRIDGE_FRAME_MISMATCH;
 
 /// Check whether `bridge` is applicable under the AI-Eval profile constraints
-/// (apl-ai-eval-profile.md §7.7).
+/// (the APL/AI-Eval profile).
 ///
-/// Returns `Ok(())` iff all 13 steps pass. Returns `Err(diags)` otherwise,
-/// with `diags` taken from `§7.8`.
+/// Returns `Ok(())` iff every applicability check passes. Returns `Err(diags)` otherwise,
+/// with `diags` taken from the profile diagnostic set.
 ///
 /// # Errors
 ///
@@ -38,8 +38,8 @@ pub fn check_ai_eval_bridge_applicability(
     target_frame: &Frame,
     query: &RelationQuery,
 ) -> BridgeCheckResult {
-    // Step 1: defensive Core frame-match (§6.1).
-    // RELATION-1 already performed this check; we re-verify here to guard
+    // Defensive Core frame-match.
+    // `evaluate_relation` already performed this check; we re-verify here to guard
     // against future wiring drift between caller and this hook.
     if bridge.source_frame.hash != source_frame.canonical_hash() {
         return Err(vec![APL_BRIDGE_FRAME_MISMATCH]);
@@ -48,9 +48,9 @@ pub fn check_ai_eval_bridge_applicability(
         return Err(vec![APL_BRIDGE_FRAME_MISMATCH]);
     }
 
-    // Step 2: frames are already resolved — passed in as arguments.
+    // Frames are already resolved — passed in as arguments.
 
-    // Step 3: AI-Eval frame-profile conformance.
+    // AI-Eval frame-profile conformance.
     // Use the umbrella scope-mismatch diagnostic for profile-nonconformant frames
     // since conformance failure means the bridge scope cannot be meaningful.
     if check_ai_eval_frame_conformance(source_frame).is_err() {
@@ -60,7 +60,7 @@ pub fn check_ai_eval_bridge_applicability(
         return Err(vec![APL_AI_EVAL_BRIDGE_SCOPE_MISMATCH]);
     }
 
-    // Step 4: bridge_kind presence + supported value.
+    // Bridge_kind presence + supported value.
     // Core does not type bridge_kind; profile inspects bridge.raw.
     let bk = bridge
         .raw
@@ -79,10 +79,10 @@ pub fn check_ai_eval_bridge_applicability(
         _ => return Err(vec![APL_AI_EVAL_BRIDGE_KIND_INVALID]),
     };
 
-    // Steps 5 (query.predicate = "score") and query-aspect-cardinality checks
-    // for steps 6/7 moved to AiEvalProfile::check_pairwise_relation (§7.1).
+    // The query.predicate = "score" check and the query-aspect cardinality checks
+    // are performed by AiEvalProfile::check_pairwise_relation.
 
-    // Remaining part of step 6: bridge.comparison_scope.source_aspects must have
+    // bridge.comparison_scope.source_aspects must have
     // exactly one element AND must exactly equal query.left_aspects.
     if bridge.comparison_scope.source_aspects.len() != 1
         || query.left_aspects != bridge.comparison_scope.source_aspects
@@ -90,7 +90,7 @@ pub fn check_ai_eval_bridge_applicability(
         return Err(vec![APL_AI_EVAL_BRIDGE_SOURCE_ASPECT_MISMATCH]);
     }
 
-    // Remaining part of step 7: bridge.comparison_scope.target_aspects must have
+    // bridge.comparison_scope.target_aspects must have
     // exactly one element AND must exactly equal query.right_aspects.
     if bridge.comparison_scope.target_aspects.len() != 1
         || query.right_aspects != bridge.comparison_scope.target_aspects
@@ -98,7 +98,7 @@ pub fn check_ai_eval_bridge_applicability(
         return Err(vec![APL_AI_EVAL_BRIDGE_TARGET_ASPECT_MISMATCH]);
     }
 
-    // Step 8: common AI-Eval bridge constraints (§7.3).
+    // Common AI-Eval bridge constraints.
     // (a) bridge.source_aspects[0] == source_frame.aspect[0]
     if bridge.comparison_scope.source_aspects[0] != source_frame.aspect[0] {
         return Err(vec![APL_AI_EVAL_BRIDGE_SOURCE_ASPECT_MISMATCH]);
@@ -112,20 +112,20 @@ pub fn check_ai_eval_bridge_applicability(
         return Err(vec![APL_AI_EVAL_BRIDGE_ASPECT_FAMILY_MISMATCH]);
     }
     // (d) source_frame.scope and target_frame.scope identical as JSON objects
-    //     (canonical-equality rule per step 12)
+    //     (canonical equality)
     let src_scope_v = frame_scope_as_value(source_frame);
     let tgt_scope_v = frame_scope_as_value(target_frame);
     if !canonical_equal(&src_scope_v, &tgt_scope_v) {
         return Err(vec![APL_AI_EVAL_BRIDGE_SCOPE_MISMATCH]);
     }
 
-    // Steps 9-11 (step 12's canonical-equality rule applied throughout)
+    // Per-kind checks (canonical equality applied throughout)
     let src_proc_v = frame_procedure_as_value(source_frame);
     let tgt_proc_v = frame_procedure_as_value(target_frame);
 
     match bk {
         "runner-equivalence" => {
-            // Step 9
+            // runner-equivalence: relation type, then procedure differs only in runner_id.
             if bridge.comparison_scope.relation_type != "score-delta" {
                 return Err(vec![APL_AI_EVAL_BRIDGE_RELATION_TYPE_INVALID]);
             }
@@ -145,7 +145,7 @@ pub fn check_ai_eval_bridge_applicability(
             }
         }
         "grader-equivalence" => {
-            // Step 10
+            // grader-equivalence: relation type, then procedure differs only in grader_id.
             if bridge.comparison_scope.relation_type != "score-delta" {
                 return Err(vec![APL_AI_EVAL_BRIDGE_RELATION_TYPE_INVALID]);
             }
@@ -165,7 +165,7 @@ pub fn check_ai_eval_bridge_applicability(
             }
         }
         "repeatability" => {
-            // Step 11
+            // repeatability: relation type, then procedures are identical.
             if bridge.comparison_scope.relation_type != "repeatability-check" {
                 return Err(vec![APL_AI_EVAL_BRIDGE_RELATION_TYPE_INVALID]);
             }
@@ -173,11 +173,11 @@ pub fn check_ai_eval_bridge_applicability(
                 return Err(vec![APL_AI_EVAL_BRIDGE_PROCEDURE_MISMATCH]);
             }
         }
-        // SAFETY: bk was validated at step 4 to be one of the three values above.
-        _ => unreachable!("bk validated at step 4"),
+        // SAFETY: bk was validated above to be one of the three values above.
+        _ => unreachable!("bk validated above"),
     }
 
-    // Step 13: all checks passed.
+    // All checks passed.
     Ok(())
 }
 
@@ -218,9 +218,9 @@ fn frame_procedure_as_value(f: &Frame) -> Value {
 #[cfg(test)]
 mod bridge_tests {
     use super::*;
-    use apl_core::core::bridge::Bridge;
-    use apl_core::core::frame::Frame;
-    use apl_core::core::relation::RelationQuery;
+    use apl_protocol_core::core::bridge::Bridge;
+    use apl_protocol_core::core::frame::Frame;
+    use apl_protocol_core::core::relation::RelationQuery;
     use serde_json::json;
 
     // ---------------------------------------------------------------------------
@@ -263,8 +263,8 @@ mod bridge_tests {
     /// Build a well-formed runner-equivalence bridge whose hashes reference
     /// `src` and `tgt`.
     fn bridge_runner_equivalence(
-        src: &apl_core::core::hash::Hash,
-        tgt: &apl_core::core::hash::Hash,
+        src: &apl_protocol_core::core::hash::Hash,
+        tgt: &apl_protocol_core::core::hash::Hash,
     ) -> serde_json::Value {
         json!({
             "version": "1.0",
@@ -292,20 +292,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Stub compatibility (existing tests must still pass)
-    // ---------------------------------------------------------------------------
-
-    // Existing stub test: `stub_returns_ok_directly` must remain compilable but
-    // is superseded by the real positive tests. Kept here under a new name so CI
-    // does not lose coverage of the delegate path while the profile.rs test still
-    // checks the `AiEvalProfile` delegation.
-
-    // ---------------------------------------------------------------------------
-    // AC1: missing bridge_kind returns AplAiEvalBridgeKindInvalid
+    // missing bridge_kind returns AplAiEvalBridgeKindInvalid
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac1_missing_bridge_kind() {
+    fn missing_bridge_kind() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         let mut bridge_v =
@@ -325,11 +316,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC2: unsupported bridge_kind returns AplAiEvalBridgeKindInvalid
+    // unsupported bridge_kind returns AplAiEvalBridgeKindInvalid
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac2_unknown_bridge_kind() {
+    fn unknown_bridge_kind() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         let mut bridge_v =
@@ -346,19 +337,18 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC4: source_aspects cardinality != 1 returns AplAiEvalBridgeSourceAspectMismatch
+    // source_aspects cardinality != 1 returns AplAiEvalBridgeSourceAspectMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac4_source_aspects_cardinality_not_one() {
+    fn source_aspects_cardinality_not_one() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         let mut bridge_v =
             bridge_runner_equivalence(&src_f.canonical_hash(), &tgt_f.canonical_hash());
         bridge_v["comparison_scope"]["source_aspects"] = json!(["accuracy", "pass-rate"]);
-        // Also update query to have two elements to avoid query mismatch interfering.
-        // Actually we want to test the bridge cardinality check specifically,
-        // so the bridge has 2 source_aspects while query has 1.
+        // The bridge has two source_aspects while the query has one, so the bridge
+        // cardinality check rejects it.
         let bridge = Bridge::parse(&bridge_v).expect("valid bridge");
         let q = query_accuracy();
 
@@ -370,11 +360,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC5: query left_aspects != bridge source_aspects → AplAiEvalBridgeSourceAspectMismatch
+    // query left_aspects != bridge source_aspects → AplAiEvalBridgeSourceAspectMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac5_query_left_aspects_differ_from_bridge_source() {
+    fn query_left_aspects_differ_from_bridge_source() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         let bridge_v = bridge_runner_equivalence(&src_f.canonical_hash(), &tgt_f.canonical_hash());
@@ -397,11 +387,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC6: query right_aspects != bridge target_aspects → AplAiEvalBridgeTargetAspectMismatch
+    // query right_aspects != bridge target_aspects → AplAiEvalBridgeTargetAspectMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac6_query_right_aspects_differ_from_bridge_target() {
+    fn query_right_aspects_differ_from_bridge_target() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         let bridge_v = bridge_runner_equivalence(&src_f.canonical_hash(), &tgt_f.canonical_hash());
@@ -424,11 +414,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC7: aspect[0] differs between source and target frame → AplAiEvalBridgeAspectFamilyMismatch
+    // aspect[0] differs between source and target frame → AplAiEvalBridgeAspectFamilyMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac7_aspect_family_mismatch() {
+    fn aspect_family_mismatch() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         // Build a target frame with aspect = ["judge-score"]
         let mut tgt_v = frame_mmlu_runner_b();
@@ -437,7 +427,7 @@ mod bridge_tests {
 
         // Build a bridge that declares source_aspects=["accuracy"],
         // target_aspects=["judge-score"] to pass the query/bridge checks and
-        // reach step 8(c) where aspect family is checked.
+        // reach the aspect-family check.
         let bridge_v = json!({
             "version": "1.0",
             "bridge_kind": "runner-equivalence",
@@ -468,11 +458,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC8: scope differs between source and target frame → AplAiEvalBridgeScopeMismatch
+    // scope differs between source and target frame → AplAiEvalBridgeScopeMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac8_scope_mismatch_any_field() {
+    fn scope_mismatch_any_field() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         // Change dataset_split to simulate a scope difference
         let mut tgt_v = frame_mmlu_runner_b();
@@ -490,11 +480,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC9: runner-equivalence with wrong relation_type → AplAiEvalBridgeRelationTypeInvalid
+    // runner-equivalence with wrong relation_type → AplAiEvalBridgeRelationTypeInvalid
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac9_runner_equivalence_wrong_relation_type() {
+    fn runner_equivalence_wrong_relation_type() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         let mut bridge_v =
@@ -518,11 +508,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC10: runner-equivalence with differing grader_id → AplAiEvalBridgeGraderMismatch
+    // runner-equivalence with differing grader_id → AplAiEvalBridgeGraderMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac10_runner_equivalence_grader_mismatch() {
+    fn runner_equivalence_grader_mismatch() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let mut tgt_v = frame_mmlu_runner_b();
         tgt_v["procedure"]["grader_id"] = json!("other-grader-v2");
@@ -539,11 +529,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC11: runner-equivalence with procedure differing beyond runner_id → AplAiEvalBridgeProcedureMismatch
+    // runner-equivalence with procedure differing beyond runner_id → AplAiEvalBridgeProcedureMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac11_runner_equivalence_procedure_differs_beyond_runner_id() {
+    fn runner_equivalence_procedure_differs_beyond_runner_id() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         // Same grader_id, same runner_id base, but prompt_protocol differs
         let mut tgt_v = frame_mmlu_runner_b();
@@ -561,11 +551,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC12: runner-equivalence happy path → Ok(())
+    // runner-equivalence happy path → Ok(())
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac12_runner_equivalence_accepts_when_only_runner_differs() {
+    fn runner_equivalence_accepts_when_only_runner_differs() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         let bridge_v = bridge_runner_equivalence(&src_f.canonical_hash(), &tgt_f.canonical_hash());
@@ -579,11 +569,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC13: grader-equivalence with differing runner_id → AplAiEvalBridgeRunnerMismatch
+    // grader-equivalence with differing runner_id → AplAiEvalBridgeRunnerMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac13_grader_equivalence_runner_mismatch() {
+    fn grader_equivalence_runner_mismatch() {
         // Source: runner_id = "lm-eval-harness@0.4.2"
         // Target: runner_id = "custom-runner@2.1"
         // bridge_kind = grader-equivalence → runner_id MUST match
@@ -614,11 +604,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC14: repeatability with wrong relation_type → AplAiEvalBridgeRelationTypeInvalid
+    // repeatability with wrong relation_type → AplAiEvalBridgeRelationTypeInvalid
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac14_repeatability_wrong_relation_type() {
+    fn repeatability_wrong_relation_type() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid target frame");
 
@@ -646,11 +636,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC15: repeatability with identical procedures → Ok(())
+    // repeatability with identical procedures → Ok(())
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn ac15_repeatability_accepts_identical_procedures() {
+    fn repeatability_accepts_identical_procedures() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid target frame");
 
@@ -683,19 +673,19 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // AC16 & AC17 (adversarial): bridge from apl-ai-eval-profile.md §11
+    // Adversarial bridge from the APL/AI-Eval profile
     // ---------------------------------------------------------------------------
 
     // ---------------------------------------------------------------------------
-    // Step 1: source frame hash mismatch → APL_BRIDGE_FRAME_MISMATCH
+    // Source frame hash mismatch → APL_BRIDGE_FRAME_MISMATCH
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step1_source_frame_hash_mismatch() {
+    fn source_frame_hash_mismatch() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         // Build a bridge that references tgt_f hash as source_frame hash.
-        // The actual source_frame passed is src_f, so the check at step 1 fires.
+        // The actual source_frame passed is src_f, so the frame-hash check fires.
         let bridge_v = json!({
             "version": "1.0",
             "bridge_kind": "runner-equivalence",
@@ -720,15 +710,15 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Step 1: target frame hash mismatch → APL_BRIDGE_FRAME_MISMATCH
+    // Target frame hash mismatch → APL_BRIDGE_FRAME_MISMATCH
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step1_target_frame_hash_mismatch() {
+    fn target_frame_hash_mismatch() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
         // Build a bridge that references src_f hash as target_frame hash.
-        // The actual target_frame passed is tgt_f, so the check at step 1 fires.
+        // The actual target_frame passed is tgt_f, so the frame-hash check fires.
         let bridge_v = json!({
             "version": "1.0",
             "bridge_kind": "runner-equivalence",
@@ -753,11 +743,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Step 3: source frame fails AI-Eval conformance → APL_AI_EVAL_BRIDGE_SCOPE_MISMATCH
+    // Source frame fails AI-Eval conformance → APL_AI_EVAL_BRIDGE_SCOPE_MISMATCH
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step3_source_frame_not_ai_eval_conformant() {
+    fn source_frame_not_ai_eval_conformant() {
         // A Core-valid frame that has exclusions but lacks the specific AI-Eval
         // required markers, causing check_ai_eval_frame_conformance to return Err.
         let non_conformant_v = json!({
@@ -803,11 +793,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Step 3: target frame fails AI-Eval conformance → APL_AI_EVAL_BRIDGE_SCOPE_MISMATCH
+    // Target frame fails AI-Eval conformance → APL_AI_EVAL_BRIDGE_SCOPE_MISMATCH
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step3_target_frame_not_ai_eval_conformant() {
+    fn target_frame_not_ai_eval_conformant() {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         // Target frame has exclusions but lacks the specific AI-Eval required markers.
         let non_conformant_v = json!({
@@ -852,13 +842,13 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Step 8a: bridge source_aspects[0] != source_frame.aspect[0]
+    // Bridge source_aspects[0] != source_frame.aspect[0]
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step8a_bridge_source_aspect_differs_from_frame_aspect() {
+    fn bridge_source_aspect_differs_from_frame_aspect() {
         // source_frame.aspect[0] = "accuracy", bridge.source_aspects[0] = "pass-rate"
-        // query.left_aspects = ["pass-rate"] to pass step 6.
+        // query.left_aspects = ["pass-rate"] to pass the source-aspect query check.
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
 
@@ -887,20 +877,20 @@ mod bridge_tests {
         let err = check_ai_eval_bridge_applicability(&bridge, &src_f, &tgt_f, &q).unwrap_err();
         assert!(
             err.contains(&APL_AI_EVAL_BRIDGE_SOURCE_ASPECT_MISMATCH),
-            "expected AplAiEvalBridgeSourceAspectMismatch at step 8a, got {err:?}"
+            "expected AplAiEvalBridgeSourceAspectMismatch at the source-aspect check, got {err:?}"
         );
     }
 
     // ---------------------------------------------------------------------------
-    // Step 8b: bridge target_aspects[0] != target_frame.aspect[0]
+    // Bridge target_aspects[0] != target_frame.aspect[0]
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step8b_bridge_target_aspect_differs_from_frame_aspect() {
+    fn bridge_target_aspect_differs_from_frame_aspect() {
         // Both frames have aspect=["accuracy"]. Bridge target_aspects=["pass-rate"].
-        // query.right_aspects = ["pass-rate"] to pass step 7.
-        // Step 8a passes (bridge.source_aspects[0]="accuracy" == source_frame.aspect[0]).
-        // Step 8b fires (bridge.target_aspects[0]="pass-rate" != target_frame.aspect[0]="accuracy").
+        // query.right_aspects = ["pass-rate"] to pass the target-aspect query check.
+        // The source-aspect check passes (bridge.source_aspects[0]="accuracy" == source_frame.aspect[0]).
+        // The target-aspect check fires (bridge.target_aspects[0]="pass-rate" != target_frame.aspect[0]="accuracy").
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
 
@@ -929,17 +919,17 @@ mod bridge_tests {
         let err = check_ai_eval_bridge_applicability(&bridge, &src_f, &tgt_f, &q).unwrap_err();
         assert!(
             err.contains(&APL_AI_EVAL_BRIDGE_TARGET_ASPECT_MISMATCH),
-            "expected AplAiEvalBridgeTargetAspectMismatch at step 8b, got {err:?}"
+            "expected AplAiEvalBridgeTargetAspectMismatch at the target-aspect check, got {err:?}"
         );
     }
 
     // ---------------------------------------------------------------------------
-    // Step 10 (grader-equivalence): wrong relation_type → AplAiEvalBridgeRelationTypeInvalid
+    // Wrong relation_type → AplAiEvalBridgeRelationTypeInvalid
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step10_grader_equivalence_wrong_relation_type() {
-        // Both frames share the same runner_id, so step 10a (runner match) passes.
+    fn grader_equivalence_wrong_relation_type() {
+        // Both frames share the same runner_id, so the runner match passes.
         // The bridge has relation_type = "repeatability-check" which is wrong for grader-equivalence.
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         // Build target with same runner_id but different grader_id.
@@ -977,14 +967,14 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Step 10 (grader-equivalence): procedure differs beyond grader_id
+    // Procedure differs beyond grader_id
     //                               → AplAiEvalBridgeProcedureMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step10_grader_equivalence_procedure_differs_beyond_grader_id() {
+    fn grader_equivalence_procedure_differs_beyond_grader_id() {
         // Same runner_id, same grader_id, but prompt_protocol differs.
-        // step 10a (runner match) passes, step 10b (canonical equality after strip grader_id) fails.
+        // The runner match passes; canonical equality after stripping grader_id fails.
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         let mut tgt_v = frame_mmlu_runner_a();
         tgt_v["procedure"]["grader_id"] = json!("judge-v2");
@@ -1015,11 +1005,11 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Step 11 (repeatability): procedures differ → AplAiEvalBridgeProcedureMismatch
+    // Procedures differ → AplAiEvalBridgeProcedureMismatch
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn step11_repeatability_procedure_mismatch() {
+    fn repeatability_procedure_mismatch() {
         // Repeatability bridge requires identical procedures. Use frames with same
         // aspect and scope but different prompt_protocol.
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
@@ -1057,13 +1047,13 @@ mod bridge_tests {
     }
 
     // ---------------------------------------------------------------------------
-    // Helper coverage: frame_scope_as_value and frame_procedure_as_value String arms
+    // Helpers: frame_scope_as_value and frame_procedure_as_value for plain-string and absent values
     // ---------------------------------------------------------------------------
 
     #[test]
-    fn frame_scope_as_value_string_arm() {
-        // Build a frame with scope as a plain string to exercise the
-        // StringOrObject::String arm in frame_scope_as_value.
+    fn frame_scope_as_value_string() {
+        // A frame whose scope is a plain string is converted to a JSON string
+        // by frame_scope_as_value.
         let v = serde_json::json!({
             "version": "1.0",
             "observer": "acme",
@@ -1082,9 +1072,9 @@ mod bridge_tests {
     }
 
     #[test]
-    fn frame_scope_as_value_none_arm() {
-        // Build a frame with resolution (no scope) to exercise the None arm.
-        // apl-core allows scope=None when resolution is present.
+    fn frame_scope_as_value_none() {
+        // A frame with resolution and no scope yields no scope value.
+        // apl-protocol-core allows scope=None when resolution is present.
         let v = serde_json::json!({
             "version": "1.0",
             "observer": "acme",
@@ -1100,9 +1090,9 @@ mod bridge_tests {
     }
 
     #[test]
-    fn frame_procedure_as_value_string_arm() {
-        // Build a frame with procedure as a plain string to exercise the
-        // StringOrObject::String arm in frame_procedure_as_value.
+    fn frame_procedure_as_value_string() {
+        // A frame whose procedure is a plain string is converted to a JSON string
+        // by frame_procedure_as_value.
         let v = serde_json::json!({
             "version": "1.0",
             "observer": "acme",
@@ -1121,8 +1111,8 @@ mod bridge_tests {
     }
 
     #[test]
-    fn frame_procedure_as_value_none_arm() {
-        // Build a frame with instrument (no procedure) to exercise the None arm.
+    fn frame_procedure_as_value_none() {
+        // A frame with instrument and no procedure yields no procedure value.
         let v = serde_json::json!({
             "version": "1.0",
             "observer": "acme",
@@ -1175,10 +1165,10 @@ mod bridge_tests {
     }
 
     #[test]
-    fn ac16_adversarial_bridge_aspect_family_mismatch() {
+    fn adversarial_bridge_aspect_family_mismatch() {
         // Bridge claims runner-equivalence but source_aspects = ["accuracy"]
         // and target_aspects = ["judge-score"]. Same scope to isolate the
-        // aspect-family failure at step 8(c).
+        // aspect-family failure.
         let common_scope = json!({
             "benchmark_id": "mmlu",
             "benchmark_variant": "default",
@@ -1246,10 +1236,10 @@ mod bridge_tests {
         .expect("valid query");
 
         let err = check_ai_eval_bridge_applicability(&bridge, &src_f, &tgt_f, &q).unwrap_err();
-        // Must contain either source-aspect mismatch (step 8a/8b) or
-        // aspect-family mismatch (step 8c). The algorithm returns on the first
+        // Must contain either source-aspect mismatch (source or target) or
+        // aspect-family mismatch. The algorithm returns on the first
         // failure; given bridge declares target_aspects=["judge-score"] which
-        // matches tgt_f.aspect[0], step 8b passes, so we reach step 8c.
+        // matches tgt_f.aspect[0], the target-aspect check passes, so the aspect-family check decides.
         assert!(
             err.contains(&APL_AI_EVAL_BRIDGE_TARGET_ASPECT_MISMATCH)
                 || err.contains(&APL_AI_EVAL_BRIDGE_ASPECT_FAMILY_MISMATCH),

@@ -1,7 +1,7 @@
 {
   "name": "ai-eval-mmlu-valid",
-  "description": "Profile-conformant AI-Eval observation using the mmlu-default-dev-accuracy-v1 reference frame from apl-ai-eval-profile.md §10.1. The claim fully satisfies both core and AI-Eval profile invariants.",
-  "source": "apl-ai-eval-profile.md §10.1",
+  "description": "Profile-conformant AI-Eval observation pinned to an MMLU (default variant, dev split) accuracy frame. The claim fully satisfies both core and AI-Eval profile invariants.",
+  "source": "fabricated — AI-Eval profile vector",
   "metadata_apl": {
     "version": "1.0",
     "claim": {

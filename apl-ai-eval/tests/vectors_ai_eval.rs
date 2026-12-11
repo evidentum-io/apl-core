@@ -8,7 +8,7 @@
 //! # Mock carrier
 //!
 //! All vectors use a `MockCarrier` or `DispatchMockCarrier` (same approach as
-//! the core harness in `apl-core/tests/vectors_core.rs`). ATL cryptography is
+//! the core harness in `tests/vectors_core.rs`). ATL cryptography is
 //! tested in `atl-core`; this harness focuses on the APL+AI-Eval profile logic.
 //!
 //! # Hash-placeholder substitution
@@ -26,7 +26,7 @@
 use std::{fs, path::Path, sync::OnceLock};
 
 use apl_ai_eval::AiEvalProfile;
-use apl_core::prelude::*;
+use apl_protocol_core::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -506,12 +506,10 @@ fn all_pairwise_vectors_ai_eval() {
 }
 
 // ---------------------------------------------------------------------------
-// Dedicated test: The Two MMLU Scores
+// The Two MMLU Scores
 // ---------------------------------------------------------------------------
 
-/// Dedicated test for the canonical adversarial demo.
-///
-/// Verifies that two individually valid AI-Eval receipts with different frames
+/// The canonical adversarial example: two individually valid AI-Eval receipts with different frames
 /// (different runner, grader, and dataset_split) are incomparable when no
 /// bridge is supplied.
 #[test]

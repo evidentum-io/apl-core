@@ -1,21 +1,23 @@
-//! AI-Eval claim profile checks per apl-ai-eval-profile.md §§3-4, §6, §8.
+//! AI-Eval claim profile checks per the APL/AI-Eval profile.
 //!
 //! This module provides the claim-level, cross-check, and pairwise-gate
 //! implementations for the `APL/AI-Eval v1.0` profile.
 
 use serde_json::Value;
 
-use apl_core::core::claim::{Claim, Statement};
-use apl_core::core::frame::{Frame, StringOrObject};
-use apl_core::core::hash::parse_hash_string;
-use apl_core::core::relation::RelationQuery;
-use apl_core::diagnostics::{
+use apl_protocol_core::core::claim::{Claim, Statement};
+use apl_protocol_core::core::frame::{Frame, StringOrObject};
+use apl_protocol_core::core::hash::parse_hash_string;
+use apl_protocol_core::core::relation::RelationQuery;
+use apl_protocol_core::diagnostics::{
     DiagnosticCode, APL_ASPECT_REFS_INVALID, APL_ASPECT_REF_OUT_OF_FRAME, APL_FRAME_ASPECT_INVALID,
     APL_STATEMENT_INVALID, APL_SUBJECT_DIGEST_INVALID, APL_SUBJECT_ID_INVALID, APL_SUBJECT_INVALID,
     APL_SUBJECT_MISSING,
 };
-use apl_core::profile::trait_def::{BridgeCheckResult, ProfileCheckResult, ProfileFailure};
-use apl_core::FailureClass;
+use apl_protocol_core::profile::trait_def::{
+    BridgeCheckResult, ProfileCheckResult, ProfileFailure,
+};
+use apl_protocol_core::FailureClass;
 
 use crate::diagnostics::{
     APL_AI_EVAL_BENCHMARK_ID_MISMATCH, APL_AI_EVAL_PREDICATE_DISALLOWED,
@@ -28,14 +30,14 @@ use crate::profile::{AI_EVAL_ALLOWED_ASPECTS, AI_EVAL_ALLOWED_UNITS};
 // Public API
 // ---------------------------------------------------------------------------
 
-/// Check claim-level AI-Eval profile invariants (apl-ai-eval-profile.md §§3-4, §6, §8).
+/// Check claim-level AI-Eval profile invariants (the APL/AI-Eval profile).
 ///
 /// # Errors
 ///
 /// Returns `Err(ProfileFailure)` if any claim-level invariant is violated.
 pub fn check_claim(claim: &Claim) -> ProfileCheckResult {
-    // §3.2 — predicate MUST be "score" under the AI-Eval profile.
-    // The predicate IS present (Core already checked §5.7); it is just not in
+    // predicate MUST be "score" under the AI-Eval profile.
+    // The predicate IS present (Core already checked it); it is just not in
     // the profile's allowed set.
     if claim.claim.statement.predicate != "score" {
         return Err(profile_err(
@@ -44,7 +46,7 @@ pub fn check_claim(claim: &Claim) -> ProfileCheckResult {
         ));
     }
 
-    // §3.3 — aspect cardinality: exactly one aspect_ref required.
+    // aspect cardinality: exactly one aspect_ref required.
     if claim.claim.aspect_refs.len() != 1 {
         return Err(profile_err(
             FailureClass::ClaimStructureFailure,
@@ -52,7 +54,7 @@ pub fn check_claim(claim: &Claim) -> ProfileCheckResult {
         ));
     }
 
-    // §3.4 — allowed aspect values.
+    // allowed aspect values.
     let aspect = claim.claim.aspect_refs[0].as_str();
     if !AI_EVAL_ALLOWED_ASPECTS.contains(&aspect) {
         return Err(profile_err(
@@ -61,27 +63,27 @@ pub fn check_claim(claim: &Claim) -> ProfileCheckResult {
         ));
     }
 
-    // §4 — subject shape.
+    // subject shape.
     check_subject(claim)?;
 
-    // §6 — statement.content shape.
+    // statement.content shape.
     check_content(&claim.claim.statement, aspect)?;
 
     Ok(())
 }
 
-/// Cross-check enforcing joint claim+frame invariants (apl-ai-eval-profile.md §5.4 and §6.2).
+/// Cross-check enforcing joint claim+frame invariants (the APL/AI-Eval profile).
 ///
 /// Called after both `check_claim` and `check_frame` have returned `Ok(())`.
 ///
-/// - §5.4: `frame.aspect[0]` MUST equal `claim.aspect_refs[0]`.
-/// - §6.2: `claim.statement.content.benchmark_id` MUST equal `frame.scope.benchmark_id`.
+/// - aspect alignment: `frame.aspect[0]` MUST equal `claim.aspect_refs[0]`.
+/// - benchmark linkage: `claim.statement.content.benchmark_id` MUST equal `frame.scope.benchmark_id`.
 ///
 /// # Errors
 ///
 /// Returns `Err(ProfileFailure)` if either joint invariant is violated.
 pub fn cross_check(claim: &Claim, frame: &Frame) -> ProfileCheckResult {
-    // §5.4 — aspect alignment.
+    // aspect alignment.
     // frame.aspect cardinality is already guaranteed by check_frame (defensive
     // guard below handles the case where cross_check is called standalone).
     if frame.aspect.len() != 1 {
@@ -103,7 +105,7 @@ pub fn cross_check(claim: &Claim, frame: &Frame) -> ProfileCheckResult {
         ));
     }
 
-    // §6.2 — benchmark_id linkage.
+    // benchmark_id linkage.
     // This is a joint claim/frame invariant; failure is a semantic-linkage
     // failure because each artifact is individually valid — they simply do not
     // link semantically.
@@ -131,7 +133,7 @@ pub fn cross_check(claim: &Claim, frame: &Frame) -> ProfileCheckResult {
     Ok(())
 }
 
-/// Pairwise profile gate per apl-ai-eval-profile.md §7.1.
+/// Pairwise profile gate per the APL/AI-Eval profile.
 ///
 /// Applies to BOTH same-frame and cross-frame paths. Enforces:
 /// - `query.predicate == "score"`
@@ -148,23 +150,23 @@ pub fn check_pairwise_relation(
     _right_frame: &Frame,
     query: &RelationQuery,
 ) -> BridgeCheckResult {
-    // §7.1 — query predicate MUST be "score".
+    // query predicate MUST be "score".
     if query.predicate != "score" {
         return Err(vec![APL_AI_EVAL_PREDICATE_INVALID]);
     }
 
-    // §7.1 — query relation_type MUST be one of {"score-delta", "repeatability-check"}.
+    // query relation_type MUST be one of {"score-delta", "repeatability-check"}.
     match query.relation_type.as_str() {
         "score-delta" | "repeatability-check" => {}
         _ => return Err(vec![APL_AI_EVAL_RELATION_TYPE_INVALID]),
     }
 
-    // §7.8.2 — left_aspects cardinality MUST be exactly 1.
+    // left_aspects cardinality MUST be exactly 1.
     if query.left_aspects.len() != 1 {
         return Err(vec![APL_AI_EVAL_QUERY_LEFT_ASPECTS_CARDINALITY_INVALID]);
     }
 
-    // §7.8.2 — right_aspects cardinality MUST be exactly 1.
+    // right_aspects cardinality MUST be exactly 1.
     if query.right_aspects.len() != 1 {
         return Err(vec![APL_AI_EVAL_QUERY_RIGHT_ASPECTS_CARDINALITY_INVALID]);
     }
@@ -176,11 +178,11 @@ pub fn check_pairwise_relation(
 // Private helpers
 // ---------------------------------------------------------------------------
 
-/// Check subject shape per apl-ai-eval-profile.md §4.
+/// Check subject shape per the APL/AI-Eval profile.
 fn check_subject(claim: &Claim) -> ProfileCheckResult {
     let subj = &claim.claim.subject.full;
 
-    // §4 — subject.type MUST be "model-build".
+    // subject.type MUST be "model-build".
     let type_str = subj.get("type").and_then(Value::as_str).ok_or_else(|| {
         profile_err(
             FailureClass::ClaimStructureFailure,
@@ -194,7 +196,7 @@ fn check_subject(claim: &Claim) -> ProfileCheckResult {
         ));
     }
 
-    // §4.1 — artifact_digest REQUIRED and MUST be a valid sha256:<hex> hash.
+    // artifact_digest REQUIRED and MUST be a valid sha256:<hex> hash.
     let digest_str = subj
         .get("artifact_digest")
         .and_then(Value::as_str)
@@ -211,7 +213,7 @@ fn check_subject(claim: &Claim) -> ProfileCheckResult {
         )
     })?;
 
-    // §4.1 — id REQUIRED and MUST be a non-empty string.
+    // id REQUIRED and MUST be a non-empty string.
     let id_v = subj.get("id").ok_or_else(|| {
         profile_err(
             FailureClass::ClaimStructureFailure,
@@ -231,7 +233,7 @@ fn check_subject(claim: &Claim) -> ProfileCheckResult {
         ));
     }
 
-    // §4.2 — optional string fields MUST be non-empty when present.
+    // optional string fields MUST be non-empty when present.
     for key in ["build_id", "provider", "model_family"] {
         if let Some(v) = subj.get(key) {
             let s = v.as_str().ok_or_else(|| {
@@ -252,7 +254,7 @@ fn check_subject(claim: &Claim) -> ProfileCheckResult {
     Ok(())
 }
 
-/// Check statement.content shape per apl-ai-eval-profile.md §6.
+/// Check statement.content shape per the APL/AI-Eval profile.
 fn check_content(statement: &Statement, aspect: &str) -> ProfileCheckResult {
     let content = statement.content.as_object().ok_or_else(|| {
         profile_err(
@@ -261,13 +263,13 @@ fn check_content(statement: &Statement, aspect: &str) -> ProfileCheckResult {
         )
     })?;
 
-    // §6.1 — benchmark_id: required non-empty string.
+    // benchmark_id: required non-empty string.
     let _benchmark_id = non_empty_string(content, "benchmark_id")?;
 
-    // §6.1 — metric_id: required non-empty string.
+    // metric_id: required non-empty string.
     let metric_id = non_empty_string(content, "metric_id")?;
 
-    // §6.1 — value: required JSON number.
+    // value: required JSON number.
     match content.get("value") {
         Some(v) if v.is_number() => {}
         _ => {
@@ -278,7 +280,7 @@ fn check_content(statement: &Statement, aspect: &str) -> ProfileCheckResult {
         }
     }
 
-    // §6.1 — unit: required, MUST be in the allowed set.
+    // unit: required, MUST be in the allowed set.
     let unit = non_empty_string(content, "unit")?;
     if !AI_EVAL_ALLOWED_UNITS.contains(&unit.as_str()) {
         return Err(profile_err(
@@ -287,7 +289,7 @@ fn check_content(statement: &Statement, aspect: &str) -> ProfileCheckResult {
         ));
     }
 
-    // §6.1 — sample_count: optional, MUST be a positive integer (>= 1) when present.
+    // sample_count: optional, MUST be a positive integer (>= 1) when present.
     if let Some(sc) = content.get("sample_count") {
         match sc.as_u64() {
             Some(n) if n >= 1 => {}
@@ -300,7 +302,7 @@ fn check_content(statement: &Statement, aspect: &str) -> ProfileCheckResult {
         }
     }
 
-    // §6.1 — aggregation: optional, MUST be a non-empty string when present.
+    // aggregation: optional, MUST be a non-empty string when present.
     if let Some(agg) = content.get("aggregation") {
         if agg.as_str().map(str::is_empty).unwrap_or(true) {
             return Err(profile_err(
@@ -310,7 +312,7 @@ fn check_content(statement: &Statement, aspect: &str) -> ProfileCheckResult {
         }
     }
 
-    // §6.3 — aspect-to-metric compatibility.
+    // aspect-to-metric compatibility.
     let metric_ok = match aspect {
         "accuracy" => ["accuracy", "exact-match", "f1"].contains(&metric_id.as_str()),
         "judge-score" => metric_id == "judge-score",
@@ -328,7 +330,7 @@ fn check_content(statement: &Statement, aspect: &str) -> ProfileCheckResult {
     Ok(())
 }
 
-/// Returns `true` iff `s` matches `pass@<positive-integer>` (apl-ai-eval-profile.md §6.3).
+/// Returns `true` iff `s` matches `pass@<positive-integer>` (the APL/AI-Eval profile).
 ///
 /// The integer MUST be >= 1; `pass@0` is rejected.
 fn is_passat_pattern(s: &str) -> bool {
@@ -377,14 +379,14 @@ fn profile_err(failure_class: FailureClass, diagnostics: Vec<DiagnosticCode>) ->
 mod claim_tests {
     use super::*;
     use crate::profile::AiEvalProfile;
-    use apl_core::core::claim::{Claim, ClaimInner, ClaimKind, Statement, Subject};
-    use apl_core::core::hash::{Hash, Reference};
-    use apl_core::diagnostics::{
+    use apl_protocol_core::core::claim::{Claim, ClaimInner, ClaimKind, Statement, Subject};
+    use apl_protocol_core::core::hash::{Hash, Reference};
+    use apl_protocol_core::diagnostics::{
         APL_ASPECT_REFS_INVALID, APL_STATEMENT_INVALID, APL_SUBJECT_DIGEST_INVALID,
         APL_SUBJECT_ID_INVALID, APL_SUBJECT_INVALID, APL_SUBJECT_MISSING,
     };
-    use apl_core::profile::trait_def::Profile;
-    use apl_core::FailureClass;
+    use apl_protocol_core::profile::trait_def::Profile;
+    use apl_protocol_core::FailureClass;
     use serde_json::json;
 
     fn h(b: u8) -> String {
@@ -420,13 +422,13 @@ mod claim_tests {
         Claim::parse(&v).expect("valid claim fixture")
     }
 
-    // AC14 partial: accepts valid AI-Eval claim.
+    // accepts valid AI-Eval claim.
     #[test]
     fn accepts_valid_ai_eval_claim() {
         assert!(AiEvalProfile.check_claim(&valid_ai_eval_claim()).is_ok());
     }
 
-    // AC1: predicate != "score" → ClaimStructureFailure + AplAiEvalPredicateDisallowed.
+    // predicate != "score" → ClaimStructureFailure + AplAiEvalPredicateDisallowed.
     #[test]
     fn rejects_predicate_not_score() {
         let v = json!({
@@ -457,7 +459,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_AI_EVAL_PREDICATE_DISALLOWED));
     }
 
-    // AC2: aspect_refs.len() != 1 → ClaimStructureFailure.
+    // aspect_refs.len() != 1 → ClaimStructureFailure.
     #[test]
     fn rejects_multiple_aspect_refs() {
         let v = json!({
@@ -488,7 +490,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_ASPECT_REFS_INVALID));
     }
 
-    // AC3: aspect not in allowed set.
+    // aspect not in allowed set.
     #[test]
     fn rejects_aspect_not_in_allowed_set() {
         let v = json!({
@@ -519,7 +521,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_ASPECT_REFS_INVALID));
     }
 
-    // AC4: subject.type != "model-build".
+    // subject.type != "model-build".
     #[test]
     fn rejects_subject_type_not_model_build() {
         let v = json!({
@@ -550,7 +552,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_INVALID));
     }
 
-    // AC4: subject.type missing.
+    // subject.type missing.
     #[test]
     fn rejects_subject_type_missing() {
         let v = json!({
@@ -580,7 +582,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_INVALID));
     }
 
-    // AC5: artifact_digest missing.
+    // artifact_digest missing.
     #[test]
     fn rejects_artifact_digest_missing() {
         let v = json!({
@@ -610,7 +612,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_DIGEST_INVALID));
     }
 
-    // AC6: artifact_digest not matching sha256:<hex>.
+    // artifact_digest not matching sha256:<hex>.
     #[test]
     fn rejects_artifact_digest_invalid_format() {
         let v = json!({
@@ -641,7 +643,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_DIGEST_INVALID));
     }
 
-    // §4.1: subject.id absent → ClaimStructureFailure + AplSubjectMissing.
+    // subject.id absent → ClaimStructureFailure + AplSubjectMissing.
     //
     // Core accepts a subject that has `digest` (core-level field) but no `id`.
     // AI-Eval additionally requires `id` as a mandatory field, so the profile
@@ -679,8 +681,8 @@ mod claim_tests {
     }
 
     /// Build a `Claim` directly from a hand-crafted subject map, bypassing
-    /// `Claim::parse`. This lets tests reach the defensive `id` branches in
-    /// `check_subject` that Core already gates at parse time.
+    /// `Claim::parse`. This lets tests check the defensive `id` validation in
+    /// `check_subject` that Core already enforces at parse time.
     fn claim_with_raw_subject(subject_map: serde_json::Map<String, serde_json::Value>) -> Claim {
         Claim {
             version: "1.0".to_owned(),
@@ -712,11 +714,11 @@ mod claim_tests {
         }
     }
 
-    // §4.1: subject.id present as a non-string (integer) → ClaimStructureFailure + AplSubjectIdInvalid.
+    // subject.id present as a non-string (integer) → ClaimStructureFailure + AplSubjectIdInvalid.
     //
     // Core rejects `subject.id` that is not a non-empty string at parse time, so
-    // this branch in `check_subject` is defensive. The test reaches it by
-    // constructing a `Claim` directly, bypassing `Claim::parse`.
+    // `check_subject` validates it defensively. The test constructs a `Claim`
+    // directly, bypassing `Claim::parse`.
     #[test]
     fn rejects_subject_id_non_string() {
         let mut map = serde_json::Map::new();
@@ -729,11 +731,11 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_ID_INVALID));
     }
 
-    // §4.1: subject.id present as an empty string → ClaimStructureFailure + AplSubjectIdInvalid.
+    // subject.id present as an empty string → ClaimStructureFailure + AplSubjectIdInvalid.
     //
     // Core rejects `subject.id` that is not a non-empty string at parse time, so
-    // this branch in `check_subject` is defensive. The test reaches it by
-    // constructing a `Claim` directly, bypassing `Claim::parse`.
+    // `check_subject` validates it defensively. The test constructs a `Claim`
+    // directly, bypassing `Claim::parse`.
     #[test]
     fn rejects_subject_id_empty_string() {
         let mut map = serde_json::Map::new();
@@ -746,7 +748,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_ID_INVALID));
     }
 
-    // AC7: unit not in allowed set.
+    // unit not in allowed set.
     #[test]
     fn rejects_unit_out_of_set() {
         let v = json!({
@@ -777,7 +779,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_STATEMENT_INVALID));
     }
 
-    // AC8: aspect/metric mismatch.
+    // aspect/metric mismatch.
     #[test]
     fn rejects_aspect_metric_mismatch() {
         let v = json!({
@@ -808,7 +810,7 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_STATEMENT_INVALID));
     }
 
-    // AC9: accepts pass@k when aspect = "pass-rate".
+    // accepts pass@k when aspect = "pass-rate".
     #[test]
     fn accepts_pass_at_k_pattern() {
         let v = json!({
@@ -867,9 +869,9 @@ mod claim_tests {
         assert!(err.diagnostics.contains(&APL_STATEMENT_INVALID));
     }
 
-    // AC15: "Invalid Profile Example" from §12 — missing subject.type and subject.artifact_digest.
+    // Invalid profile example — missing subject.type and subject.artifact_digest.
     #[test]
-    fn invalid_profile_example_from_spec_12_rejected() {
+    fn invalid_profile_example_rejected() {
         let v = json!({
             "version": "1.0",
             "claim": {
@@ -899,11 +901,11 @@ mod claim_tests {
 mod cross_check_tests {
     use super::*;
     use crate::profile::AiEvalProfile;
-    use apl_core::core::claim::Claim;
-    use apl_core::core::frame::Frame;
-    use apl_core::diagnostics::APL_ASPECT_REF_OUT_OF_FRAME;
-    use apl_core::profile::trait_def::Profile;
-    use apl_core::FailureClass;
+    use apl_protocol_core::core::claim::Claim;
+    use apl_protocol_core::core::frame::Frame;
+    use apl_protocol_core::diagnostics::APL_ASPECT_REF_OUT_OF_FRAME;
+    use apl_protocol_core::profile::trait_def::Profile;
+    use apl_protocol_core::FailureClass;
     use serde_json::json;
 
     fn h(b: u8) -> String {
@@ -960,7 +962,7 @@ mod cross_check_tests {
         Frame::parse(&v).expect("valid frame fixture")
     }
 
-    // AC12: benchmark_id mismatch → SemanticLinkageFailure + AplAiEvalBenchmarkIdMismatch.
+    // benchmark_id mismatch → SemanticLinkageFailure + AplAiEvalBenchmarkIdMismatch.
     #[test]
     fn rejects_benchmark_id_mismatch() {
         let c = make_claim("accuracy", "mmlu");
@@ -970,7 +972,7 @@ mod cross_check_tests {
         assert!(err.diagnostics.contains(&APL_AI_EVAL_BENCHMARK_ID_MISMATCH));
     }
 
-    // AC13: aspect mismatch → SemanticLinkageFailure + AplAspectRefOutOfFrame.
+    // aspect mismatch → SemanticLinkageFailure + AplAspectRefOutOfFrame.
     #[test]
     fn rejects_aspect_mismatch() {
         let c = make_claim("accuracy", "mmlu");
@@ -980,7 +982,7 @@ mod cross_check_tests {
         assert!(err.diagnostics.contains(&APL_ASPECT_REF_OUT_OF_FRAME));
     }
 
-    // AC14 partial: matching claim+frame accepted.
+    // matching claim+frame accepted.
     #[test]
     fn accepts_matching_claim_and_frame() {
         let c = make_claim("accuracy", "mmlu");
@@ -996,10 +998,10 @@ mod pairwise_gate_tests {
         APL_AI_EVAL_BRIDGE_SOURCE_ASPECT_MISMATCH, APL_AI_EVAL_BRIDGE_TARGET_ASPECT_MISMATCH,
     };
     use crate::profile::AiEvalProfile;
-    use apl_core::core::claim::Claim;
-    use apl_core::core::frame::Frame;
-    use apl_core::core::relation::RelationQuery;
-    use apl_core::profile::trait_def::Profile;
+    use apl_protocol_core::core::claim::Claim;
+    use apl_protocol_core::core::frame::Frame;
+    use apl_protocol_core::core::relation::RelationQuery;
+    use apl_protocol_core::profile::trait_def::Profile;
     use serde_json::json;
 
     fn h(b: u8) -> String {
@@ -1060,7 +1062,7 @@ mod pairwise_gate_tests {
         RelationQuery::parse(&v).expect("valid query fixture")
     }
 
-    // AC16: predicate != "score" → AplAiEvalPredicateInvalid.
+    // predicate != "score" → AplAiEvalPredicateInvalid.
     #[test]
     fn rejects_predicate_not_score_same_frame_path() {
         let c = make_claim_score("accuracy");
@@ -1072,7 +1074,7 @@ mod pairwise_gate_tests {
         assert!(err.contains(&APL_AI_EVAL_PREDICATE_INVALID));
     }
 
-    // AC17: relation_type not in allowed set.
+    // relation_type not in allowed set.
     #[test]
     fn rejects_relation_type_not_allowed_same_frame_path() {
         let c = make_claim_score("accuracy");
@@ -1084,9 +1086,10 @@ mod pairwise_gate_tests {
         assert!(err.contains(&APL_AI_EVAL_RELATION_TYPE_INVALID));
     }
 
-    // AC16: cross-frame path also rejects bad predicate.
+    // The profile hook rejects a query whose predicate is not `score`, when called
+    // directly with two different frames.
     #[test]
-    fn rejects_predicate_not_score_cross_frame_path() {
+    fn check_pairwise_relation_rejects_predicate_not_score_with_distinct_frames() {
         let c = make_claim_score("accuracy");
         let f1 = make_frame_simple();
         let f2 = {
@@ -1108,9 +1111,10 @@ mod pairwise_gate_tests {
         assert!(err.contains(&APL_AI_EVAL_PREDICATE_INVALID));
     }
 
-    // AC17: cross-frame path also rejects disallowed relation_type.
+    // The profile hook rejects a disallowed `relation_type`, when called directly
+    // with the same claim and frame on both sides.
     #[test]
-    fn rejects_disallowed_relation_type_on_cross_frame_pair() {
+    fn check_pairwise_relation_rejects_disallowed_relation_type() {
         let c = make_claim_score("accuracy");
         let f = make_frame_simple();
         let q = make_query("score", "score-ratio", &["accuracy"], &["accuracy"]);
@@ -1120,7 +1124,7 @@ mod pairwise_gate_tests {
         assert!(err.contains(&APL_AI_EVAL_RELATION_TYPE_INVALID));
     }
 
-    // AC16+AC17: accepts score-delta.
+    // accepts score-delta.
     #[test]
     fn accepts_score_delta_on_same_frame_pair() {
         let c = make_claim_score("accuracy");
@@ -1131,7 +1135,7 @@ mod pairwise_gate_tests {
             .is_ok());
     }
 
-    // AC16+AC17: accepts repeatability-check.
+    // accepts repeatability-check.
     #[test]
     fn accepts_repeatability_check_on_same_frame_pair() {
         let c = make_claim_score("accuracy");
@@ -1142,7 +1146,7 @@ mod pairwise_gate_tests {
             .is_ok());
     }
 
-    // AC18: left_aspects cardinality != 1.
+    // left_aspects cardinality != 1.
     #[test]
     fn rejects_left_aspects_cardinality_not_one() {
         let c = make_claim_score("accuracy");
@@ -1160,7 +1164,7 @@ mod pairwise_gate_tests {
         assert!(!err.contains(&APL_AI_EVAL_BRIDGE_SOURCE_ASPECT_MISMATCH));
     }
 
-    // AC18: right_aspects cardinality != 1.
+    // right_aspects cardinality != 1.
     #[test]
     fn rejects_right_aspects_cardinality_not_one() {
         let c = make_claim_score("accuracy");
@@ -1223,11 +1227,11 @@ mod is_passat_tests {
 mod cross_check_guard_tests {
     use super::*;
     use crate::profile::AiEvalProfile;
-    use apl_core::core::claim::Claim;
-    use apl_core::core::frame::Frame;
-    use apl_core::diagnostics::{APL_ASPECT_REFS_INVALID, APL_FRAME_ASPECT_INVALID};
-    use apl_core::profile::trait_def::Profile;
-    use apl_core::FailureClass;
+    use apl_protocol_core::core::claim::Claim;
+    use apl_protocol_core::core::frame::Frame;
+    use apl_protocol_core::diagnostics::{APL_ASPECT_REFS_INVALID, APL_FRAME_ASPECT_INVALID};
+    use apl_protocol_core::profile::trait_def::Profile;
+    use apl_protocol_core::FailureClass;
     use serde_json::json;
 
     fn h(b: u8) -> String {
@@ -1366,17 +1370,17 @@ mod cross_check_guard_tests {
 #[cfg(test)]
 mod subject_optional_fields_tests {
     use crate::profile::AiEvalProfile;
-    use apl_core::core::claim::Claim;
-    use apl_core::diagnostics::APL_SUBJECT_INVALID;
-    use apl_core::profile::trait_def::Profile;
-    use apl_core::FailureClass;
+    use apl_protocol_core::core::claim::Claim;
+    use apl_protocol_core::diagnostics::APL_SUBJECT_INVALID;
+    use apl_protocol_core::profile::trait_def::Profile;
+    use apl_protocol_core::FailureClass;
     use serde_json::json;
 
     fn h(b: u8) -> String {
         format!("sha256:{}", hex::encode([b; 32]))
     }
 
-    // §4.2 — optional field build_id is a non-string → AplSubjectInvalid.
+    // optional field build_id is a non-string → AplSubjectInvalid.
     #[test]
     fn rejects_build_id_non_string() {
         let v = json!({
@@ -1408,7 +1412,7 @@ mod subject_optional_fields_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_INVALID));
     }
 
-    // §4.2 — optional field provider is an empty string → AplSubjectInvalid.
+    // optional field provider is an empty string → AplSubjectInvalid.
     #[test]
     fn rejects_provider_empty_string() {
         let v = json!({
@@ -1440,7 +1444,7 @@ mod subject_optional_fields_tests {
         assert!(err.diagnostics.contains(&APL_SUBJECT_INVALID));
     }
 
-    // §4.2 — optional field model_family is a non-string → AplSubjectInvalid.
+    // optional field model_family is a non-string → AplSubjectInvalid.
     #[test]
     fn rejects_model_family_non_string() {
         let v = json!({
@@ -1476,10 +1480,10 @@ mod subject_optional_fields_tests {
 #[cfg(test)]
 mod content_validation_tests {
     use crate::profile::AiEvalProfile;
-    use apl_core::core::claim::Claim;
-    use apl_core::diagnostics::APL_STATEMENT_INVALID;
-    use apl_core::profile::trait_def::Profile;
-    use apl_core::FailureClass;
+    use apl_protocol_core::core::claim::Claim;
+    use apl_protocol_core::diagnostics::APL_STATEMENT_INVALID;
+    use apl_protocol_core::profile::trait_def::Profile;
+    use apl_protocol_core::FailureClass;
     use serde_json::json;
 
     fn h(b: u8) -> String {
@@ -1634,7 +1638,7 @@ mod content_validation_tests {
         assert!(err.diagnostics.contains(&APL_STATEMENT_INVALID));
     }
 
-    // All four aspect/metric match arms: judge-score, pass-rate (literal), tool-success-rate.
+    // Accepted aspect/metric combinations: judge-score, pass-rate (literal), tool-success-rate.
     #[test]
     fn accepts_judge_score_aspect_metric() {
         let v = json!({
@@ -1719,7 +1723,7 @@ mod content_validation_tests {
         assert!(AiEvalProfile.check_claim(&c).is_ok());
     }
 
-    // §6.1 unit "percent" is valid.
+    // unit "percent" is valid.
     #[test]
     fn accepts_unit_percent() {
         let c = base_claim_with_content(json!({
@@ -1731,7 +1735,7 @@ mod content_validation_tests {
         assert!(AiEvalProfile.check_claim(&c).is_ok());
     }
 
-    // §6.1 sample_count = 1 is valid.
+    // sample_count = 1 is valid.
     #[test]
     fn accepts_sample_count_one() {
         let c = base_claim_with_content(json!({
@@ -1744,7 +1748,7 @@ mod content_validation_tests {
         assert!(AiEvalProfile.check_claim(&c).is_ok());
     }
 
-    // §6.1 aggregation non-empty string is valid.
+    // aggregation non-empty string is valid.
     #[test]
     fn accepts_aggregation_non_empty() {
         let c = base_claim_with_content(json!({
@@ -1757,7 +1761,7 @@ mod content_validation_tests {
         assert!(AiEvalProfile.check_claim(&c).is_ok());
     }
 
-    // §6.3 accuracy/exact-match metric is valid.
+    // accuracy/exact-match metric is valid.
     #[test]
     fn accepts_accuracy_aspect_with_exact_match_metric() {
         let c = base_claim_with_content(json!({
@@ -1769,7 +1773,7 @@ mod content_validation_tests {
         assert!(AiEvalProfile.check_claim(&c).is_ok());
     }
 
-    // §6.3 accuracy/f1 metric is valid.
+    // accuracy/f1 metric is valid.
     #[test]
     fn accepts_accuracy_aspect_with_f1_metric() {
         let c = base_claim_with_content(json!({

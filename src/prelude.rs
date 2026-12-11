@@ -3,7 +3,7 @@
 //! Import everything via:
 //!
 //! ```rust,ignore
-//! use apl_core::prelude::*;
+//! use apl_protocol_core::prelude::*;
 //! ```
 
 // Errors, failures, diagnostics

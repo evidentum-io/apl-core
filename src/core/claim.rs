@@ -1,17 +1,17 @@
-//! APL Claim parsing and typing rules per `apl-spec.md §5`.
+//! APL Claim parsing and typing rules.
 //!
 //! This module implements structural-and-typing validation for the full
 //! `metadata.apl` envelope (`Claim`) and the inner `claim` object
 //! (`ClaimInner`).  It does **not** resolve frames, verify aspect linkage, or
 //! evaluate relation-layer semantics — those responsibilities belong to
-//! `CORE-VERIFY-1` and `RELATION-1`.
+//! `verify_receipt` and `evaluate_relation`.
 //!
 //! # Critical contract
 //!
 //! [`Claim::parse`] returns either a fully structurally-valid [`Claim`] or a
 //! [`ClaimParseError`] that maps 1:1 to exactly one `Diagnostic` code from
-//! `apl-spec.md §12.3` and exactly one `FailureClass` from `apl-spec.md
-//! §10.2`, `§10.3`, or `§10.6`.  `CORE-VERIFY-1` uses this mapping verbatim.
+//! the status-code table and exactly one `FailureClass`.
+//! `verify_receipt` uses this mapping verbatim.
 
 use std::collections::HashSet;
 
@@ -23,44 +23,44 @@ use crate::core::hash::{parse_hash_string, Hash, Reference};
 // Public data structures
 // ---------------------------------------------------------------------------
 
-/// The full parsed `metadata.apl` envelope (`apl-spec.md §5.2`, `§5.3`).
+/// The full parsed `metadata.apl` envelope.
 ///
 /// Structural-and-typing validity is guaranteed for every field once this
 /// struct is constructed.  No semantic checks (frame resolution, aspect
 /// linkage, relation evaluation) are performed here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claim {
-    /// APL Core version string; for v1.0 always `"1.0"` (`§5.3`).
+    /// APL Core version string; for v1.0 always `"1.0"`.
     pub version: String,
     /// Required inner claim object.
     pub claim: ClaimInner,
-    /// Required frame reference (`§5.3`).
+    /// Required frame reference.
     pub frame_ref: Reference,
-    /// Optional bridge references; if present, the `Vec` is non-empty (`§5.10`).
+    /// Optional bridge references; if present, the `Vec` is non-empty.
     pub bridge_refs: Option<Vec<Reference>>,
-    /// Optional transformation references; if present, the `Vec` is non-empty (`§5.11`).
+    /// Optional transformation references; if present, the `Vec` is non-empty.
     pub transformation_refs: Option<Vec<Reference>>,
 }
 
-/// The inner `claim` object (`apl-spec.md §5.2`, `§5.5`–`§5.9`).
+/// The inner `claim` object.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaimInner {
-    /// Claim kind.  v1.0 admits only [`ClaimKind::Observation`] (`§5.5`).
+    /// Claim kind.  v1.0 admits only [`ClaimKind::Observation`].
     pub kind: ClaimKind,
-    /// Claim subject (`§5.6`).
+    /// Claim subject.
     pub subject: Subject,
-    /// Non-empty, unique list of aspect identifiers (`§5.8`).
+    /// Non-empty, unique list of aspect identifiers.
     pub aspect_refs: Vec<String>,
-    /// Claim statement (`§5.7`).
+    /// Claim statement.
     pub statement: Statement,
     /// Optional related frames; if present, the `Vec` is non-empty and
-    /// contains unique hashes (`§5.9`).
+    /// contains unique hashes.
     pub related_frames: Option<Vec<Hash>>,
 }
 
 /// Claim kind discriminant.
 ///
-/// APL v1.0 defines only `observation` (`apl-spec.md §5.5`).  A second
+/// This implementation of APL v1.0 admits only `observation`.  A second
 /// variant would require a protocol-level change; the enum makes such a change
 /// visible at the call sites.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,7 +69,7 @@ pub enum ClaimKind {
     Observation,
 }
 
-/// `claim.subject` per `apl-spec.md §5.6`.
+/// `claim.subject`.
 ///
 /// MUST contain at least one of [`id`][`Subject::id`] or
 /// [`digest`][`Subject::digest`].  Additional fields (e.g. `type`,
@@ -85,13 +85,13 @@ pub struct Subject {
     pub full: serde_json::Map<String, Value>,
 }
 
-/// `claim.statement` per `apl-spec.md §5.7`.
+/// `claim.statement`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Statement {
     /// Required predicate string; non-empty.
     pub predicate: String,
     /// Required content value; any JSON value is permitted — including `null`
-    /// (`§5.7` requires presence, not a specific type).
+    /// (presence is required, not a specific type).
     pub content: Value,
 }
 
@@ -102,11 +102,11 @@ pub struct Statement {
 /// Claim-parse errors.
 ///
 /// Each variant maps to exactly one `FailureClass` and one `Diagnostic` code
-/// in `CORE-VERIFY-1`.  See `apl-spec.md §10.2`, `§10.3`, and `§10.6`.
+/// in `verify_receipt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClaimParseError {
-    // === ClaimStructureFailure (§10.2) ======================================
-    /// `metadata.apl` key is absent (`§9.2`, `§10.2`).
+    // === ClaimStructureFailure ======================================
+    /// `metadata.apl` key is absent.
     ///
     /// Distinct from [`MetadataAplInvalid`]: this variant fires only when
     /// the key is not present at all (or when the JSON value passed directly to
@@ -115,90 +115,90 @@ pub enum ClaimParseError {
     /// [`MetadataAplInvalid`]: ClaimParseError::MetadataAplInvalid
     MetadataAplMissing,
 
-    /// `metadata.apl` key is present but its value is not a JSON object (`§9.2`, `§10.2`).
+    /// `metadata.apl` key is present but its value is not a JSON object.
     MetadataAplInvalid,
 
-    /// `metadata.apl.version` field is absent (`§5.3`).
+    /// `metadata.apl.version` field is absent.
     VersionMissing,
 
     /// `metadata.apl.version` is present but not a JSON string.
     VersionInvalid,
 
     /// `metadata.apl.version` is a string but names an unsupported version
-    /// (`§10.2` "version не поддерживается").
+    /// (unsupported version).
     VersionUnsupported {
         /// The version string that was found.
         got: String,
     },
 
-    /// `claim` field is absent (`§10.2`).
+    /// `claim` field is absent.
     ClaimMissing,
 
-    /// `claim` field is present but not a JSON object (`§10.2`).
+    /// `claim` field is present but not a JSON object.
     ClaimInvalid,
 
-    /// `claim.kind` is absent or not a JSON string (`§10.2`).
+    /// `claim.kind` is absent or not a JSON string.
     ClaimKindMissing,
 
-    /// `claim.kind` is a string but is not `"observation"` (`§10.2`).
+    /// `claim.kind` is a string but is not `"observation"`.
     ClaimKindUnsupported {
         /// The kind string that was found.
         got: String,
     },
 
-    /// `claim.subject` is absent (`§10.2`).
+    /// `claim.subject` is absent.
     SubjectMissing,
 
-    /// `claim.subject` is present but not a JSON object (`§10.2`).
+    /// `claim.subject` is present but not a JSON object.
     SubjectInvalid,
 
-    /// `claim.subject` object contains neither `id` nor `digest` (`§10.2`).
+    /// `claim.subject` object contains neither `id` nor `digest`.
     SubjectMissingIdAndDigest,
 
-    /// `claim.subject.id` is present but is not a non-empty string (`§10.2`).
+    /// `claim.subject.id` is present but is not a non-empty string.
     SubjectIdInvalid,
 
-    /// `claim.subject.digest` is present but fails hash-string parsing (`§10.2`).
+    /// `claim.subject.digest` is present but fails hash-string parsing.
     SubjectDigestInvalid,
 
-    /// `claim.aspect_refs` is absent (`§10.2`).
+    /// `claim.aspect_refs` is absent.
     AspectRefsMissing,
 
     /// `claim.aspect_refs` is empty, not an array, contains a non-string,
-    /// contains an empty string, or contains duplicates (`§10.2`).
+    /// contains an empty string, or contains duplicates.
     AspectRefsInvalid,
 
-    /// `claim.statement` is absent (`§10.2`).
+    /// `claim.statement` is absent.
     StatementMissing,
 
     /// `claim.statement` is present but not a JSON object or is otherwise
-    /// malformed (`§10.2`).
+    /// malformed.
     StatementInvalid,
 
-    /// `claim.statement.predicate` field is absent (`§10.2`). An empty-string
+    /// `claim.statement.predicate` field is absent. An empty-string
     /// or non-string predicate is reported as [`StatementInvalid`] instead.
     ///
     /// [`StatementInvalid`]: ClaimParseError::StatementInvalid
     PredicateMissing,
 
-    /// `claim.statement.content` field is absent (`§10.2`).
+    /// `claim.statement.content` field is absent.
     ContentMissing,
 
-    // === ReferenceFailure (§10.3) ===========================================
-    /// `frame_ref` field is absent (`§10.3`).
+    // === ReferenceFailure ===========================================
+    /// `frame_ref` field is absent.
     FrameRefMissing,
 
-    /// `frame_ref` is present but fails Reference-object parsing (`§10.3`).
+    /// `frame_ref` is present but fails Reference-object parsing.
     FrameRefInvalid,
 
-    // === RelationStructureFailure (§10.6) ===================================
-    /// `claim.related_frames` is present but invalid (`§10.6`).
+    // === RelationStructureFailure ===================================
+    /// `claim.related_frames` is present but invalid.
     RelatedFramesInvalid,
 
-    /// `bridge_refs` is present but invalid (`§10.6`).
+    /// `bridge_refs` is present but invalid.
     BridgeRefsInvalid,
 
-    /// `transformation_refs` is present but invalid (`§10.6`).
+    /// `transformation_refs` is present but invalid.
     TransformationRefsInvalid,
 }
 
@@ -217,14 +217,14 @@ impl Claim {
     /// # Errors
     ///
     /// Returns a [`ClaimParseError`] describing exactly which invalidity
-    /// condition from `apl-spec.md §10` was encountered.  The caller
-    /// (`CORE-VERIFY-1`) translates the error into a `FailureClass` and one or
+    /// condition was encountered.  The caller
+    /// (`verify_receipt`) translates the error into a `FailureClass` and one or
     /// more `Diagnostic` entries.
     ///
     /// # Examples
     ///
     /// ```
-    /// use apl_core::core::claim::{Claim, ClaimKind};
+    /// use apl_protocol_core::core::claim::{Claim, ClaimKind};
     /// use serde_json::json;
     ///
     /// let h = format!("sha256:{}", "1".repeat(64));
@@ -255,7 +255,7 @@ impl Claim {
         // wrong — that is MetadataAplInvalid, not MetadataAplMissing.
         let obj = v.as_object().ok_or(MetadataAplInvalid)?;
 
-        // version (§5.3)
+        // version
         let version_v = obj.get("version").ok_or(VersionMissing)?;
         let version_str = version_v.as_str().ok_or(VersionInvalid)?;
         if version_str != crate::ARTIFACT_VERSION {
@@ -264,19 +264,19 @@ impl Claim {
             });
         }
 
-        // frame_ref (§5.3, §10.3)
+        // frame_ref
         let frame_ref_v = obj.get("frame_ref").ok_or(FrameRefMissing)?;
         let frame_ref = Reference::parse(frame_ref_v).map_err(|_| FrameRefInvalid)?;
 
-        // claim (§5.3, §5.5–§5.9, §10.2)
+        // claim
         let claim_v = obj.get("claim").ok_or(ClaimMissing)?;
         let claim = parse_claim_inner(claim_v)?;
 
-        // bridge_refs (§5.10, §10.6)
+        // bridge_refs
         let bridge_refs =
             parse_optional_reference_array(obj.get("bridge_refs"), BridgeRefsInvalid)?;
 
-        // transformation_refs (§5.11, §10.6)
+        // transformation_refs
         let transformation_refs = parse_optional_reference_array(
             obj.get("transformation_refs"),
             TransformationRefsInvalid,
@@ -291,7 +291,7 @@ impl Claim {
         })
     }
 
-    /// Returns `true` iff the claim is cross-frame per `apl-spec.md §5.9`.
+    /// Returns `true` iff the claim is cross-frame.
     ///
     /// A claim is cross-frame when `claim.related_frames` is present and
     /// contains at least one hash that differs from `frame_ref.hash`.
@@ -299,7 +299,7 @@ impl Claim {
     /// # Examples
     ///
     /// ```
-    /// use apl_core::core::claim::Claim;
+    /// use apl_protocol_core::core::claim::Claim;
     /// use serde_json::json;
     ///
     /// let frame_hash = format!("sha256:{}", "1".repeat(64));
@@ -340,7 +340,7 @@ fn parse_claim_inner(v: &Value) -> Result<ClaimInner, ClaimParseError> {
 
     let obj = v.as_object().ok_or(ClaimInvalid)?;
 
-    // kind (§5.5)
+    // kind
     let kind_v = obj.get("kind").ok_or(ClaimKindMissing)?;
     let kind_str = kind_v.as_str().ok_or(ClaimKindMissing)?;
     if kind_str != "observation" {
@@ -349,16 +349,16 @@ fn parse_claim_inner(v: &Value) -> Result<ClaimInner, ClaimParseError> {
         });
     }
 
-    // subject (§5.6)
+    // subject
     let subject = parse_subject(obj.get("subject").ok_or(SubjectMissing)?)?;
 
-    // aspect_refs (§5.8)
+    // aspect_refs
     let aspect_refs = parse_aspect_refs(obj.get("aspect_refs").ok_or(AspectRefsMissing)?)?;
 
-    // statement (§5.7)
+    // statement
     let statement = parse_statement(obj.get("statement").ok_or(StatementMissing)?)?;
 
-    // related_frames (§5.9)
+    // related_frames
     let related_frames = parse_optional_hash_array(obj.get("related_frames"))?;
 
     Ok(ClaimInner {
@@ -443,7 +443,7 @@ fn parse_statement(v: &Value) -> Result<Statement, ClaimParseError> {
         return Err(StatementInvalid);
     }
 
-    // §5.7: `content` is REQUIRED; value MAY be any JSON (including null).
+    // `content` is REQUIRED; value MAY be any JSON (including null).
     if !obj.contains_key("content") {
         return Err(ContentMissing);
     }
@@ -540,7 +540,7 @@ mod positive_tests {
     }
 
     #[test]
-    fn minimal_example_from_spec() {
+    fn minimal_example() {
         let v = minimal_claim();
         let c = Claim::parse(&v).unwrap();
         assert_eq!(c.version, "1.0");
@@ -845,7 +845,7 @@ mod negative_tests {
         assert_eq!(Claim::parse(&v), Err(ClaimParseError::ContentMissing));
     }
 
-    // §10.6 relation-structure checks
+    // relation-structure checks
 
     #[test]
     fn related_frames_empty() {
@@ -892,7 +892,7 @@ mod spec_examples {
     use serde_json::json;
 
     #[test]
-    fn ai_eval_example_from_spec_14_2() {
+    fn ai_eval_example() {
         let v = json!({
             "version": "1.0",
             "claim": {
@@ -921,7 +921,7 @@ mod spec_examples {
     }
 
     #[test]
-    fn photojournalism_example_from_spec_14_3() {
+    fn photojournalism_example() {
         let v = json!({
             "version": "1.0",
             "claim": {

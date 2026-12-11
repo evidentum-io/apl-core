@@ -1,11 +1,11 @@
-//! APL Frame parsing, kernel validation and typing rules per `apl-spec.md §6`.
+//! APL Frame parsing, kernel validation and typing rules.
 //!
 //! A [`Frame`] is the resolved JSON artifact identified by a `frame_ref.hash`.
-//! [`Frame::parse`] enforces the mandatory kernel (`§6.1`) and typing rules
-//! (`§6.2`), and exposes [`Frame::canonical_hash`] so resolver-side code can
-//! verify `§9.5` ("hash of resolved frame MUST match pinned hash").
+//! [`Frame::parse`] enforces the mandatory kernel and typing rules
+//! and exposes [`Frame::canonical_hash`] so resolver-side code can
+//! verify the identity rule ("hash of resolved frame MUST match pinned hash").
 //!
-//! # Mandatory Kernel (`§6.1`)
+//! # Mandatory Kernel
 //!
 //! Every frame MUST contain:
 //!
@@ -28,20 +28,20 @@ use crate::core::{
     jcs::canonical_hash,
 };
 
-/// A parsed APL Frame per `apl-spec.md §6`.
+/// A parsed APL Frame.
 ///
 /// Holds typed kernel fields plus the original [`serde_json::Value`]. The raw
 /// value is retained for:
 ///
-/// - [`Frame::canonical_hash`] recomputation (`§9.5`)
+/// - [`Frame::canonical_hash`] recomputation
 /// - profile-level inspection of additional fields
-/// - `extends` composition (outside v1.0 scope; placeholder)
+/// - `extends` composition (not implemented in v1.0)
 ///
 /// # Example
 ///
 /// ```
 /// use serde_json::json;
-/// use apl_core::core::frame::{Frame, Observer};
+/// use apl_protocol_core::core::frame::{Frame, Observer};
 ///
 /// let v = json!({
 ///     "version": "1.0",
@@ -62,13 +62,13 @@ use crate::core::{
 pub struct Frame {
     /// Protocol version; always `"1.0"` in v1.0.
     pub version: String,
-    /// Who or what made the observation (`§6.2`).
+    /// Who or what made the observation.
     pub observer: Observer,
-    /// Non-empty list of unique aspect identifiers (`§6.2`).
+    /// Non-empty list of unique aspect identifiers.
     pub aspect: Vec<String>,
-    /// Non-empty list of unique invariance statements (`§6.2`).
+    /// Non-empty list of unique invariance statements.
     pub invariance: Vec<String>,
-    /// Non-empty list of unique exclusion statements (`§6.2`).
+    /// Non-empty list of unique exclusion statements.
     pub exclusions: Vec<String>,
     /// Optional procedure description; at least one of `procedure` / `instrument` MUST be present.
     pub procedure: Option<StringOrObject>,
@@ -78,7 +78,7 @@ pub struct Frame {
     pub scope: Option<StringOrObject>,
     /// Optional resolution description; at least one of `scope` / `resolution` MUST be present.
     pub resolution: Option<StringOrObject>,
-    /// Optional parent-frame reference for composition hints (`§6.5`).
+    /// Optional parent-frame reference for composition hints.
     ///
     /// v1.0 parses the reference but does NOT flatten inherited fields.
     // SEAM(none): composition (flattening of inherited fields) is not connected.
@@ -87,17 +87,17 @@ pub struct Frame {
     pub raw: Value,
 }
 
-/// The `observer` field of a frame (`apl-spec.md §6.2`).
+/// The `observer` field of a frame.
 ///
 /// Observer MAY be a non-empty JSON string or a non-empty JSON object.
 /// A dedicated enum (rather than reusing [`StringOrObject`]) makes observer's
-/// special role in APL's identity story visible in the AST (`apl-spec.md §18.2`).
+/// special role visible in the AST.
 ///
 /// # Example
 ///
 /// ```
 /// use serde_json::json;
-/// use apl_core::core::frame::{Frame, Observer};
+/// use apl_protocol_core::core::frame::{Frame, Observer};
 ///
 /// let v = json!({
 ///     "version": "1.0",
@@ -121,7 +121,7 @@ pub enum Observer {
 }
 
 /// A generic kernel field value that MAY be either a non-empty string or a
-/// non-empty object (`apl-spec.md §6.2`).
+/// non-empty object.
 ///
 /// Used for `procedure`, `instrument`, `scope`, and `resolution`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,50 +132,50 @@ pub enum StringOrObject {
     Object(serde_json::Map<String, Value>),
 }
 
-/// Errors produced by [`Frame::parse`], mapping one-to-one to the invalidity
-/// bullets in `apl-spec.md §10.4`.
+/// Errors produced by [`Frame::parse`]. Each variant names one violated structural or
+/// kernel constraint of an APL Frame.
 ///
 /// Every variant is intentionally distinct so callers can react precisely to
 /// whichever structural constraint was violated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameParseError {
-    /// Frame root is not a JSON object (`§10.4` catch-all for "frame kernel missing").
+    /// Frame root is not a JSON object (catch-all for "frame kernel missing").
     FrameNotObject,
 
     /// `frame.version` key is absent.
     FrameVersionMissing,
 
-    /// `frame.version` is present but its value is not the string `"1.0"` (`§10.4`).
+    /// `frame.version` is present but its value is not the string `"1.0"`.
     FrameVersionUnsupported {
         /// The actual value that was found.
         got: String,
     },
 
     /// `frame.observer` is absent, or is an empty string, or is an empty object,
-    /// or is any other non-string/non-object type (`§10.4`).
+    /// or is any other non-string/non-object type.
     FrameObserverInvalid,
 
     /// `frame.aspect` is absent, is not an array, is empty, contains a non-string
-    /// entry, contains an empty-string entry, or contains a duplicate (`§10.4`).
+    /// entry, contains an empty-string entry, or contains a duplicate.
     FrameAspectInvalid,
 
-    /// `frame.invariance` fails the same rules as `aspect` (`§10.4`).
+    /// `frame.invariance` fails the same rules as `aspect`.
     FrameInvarianceInvalid,
 
-    /// `frame.exclusions` fails the same rules as `aspect` (`§10.4`).
+    /// `frame.exclusions` fails the same rules as `aspect`.
     FrameExclusionsInvalid,
 
     /// A kernel field (`procedure`, `instrument`, `scope`, or `resolution`) is
-    /// present but is not a non-empty string or non-empty object (`§6.2`, `§10.4`).
+    /// present but is not a non-empty string or non-empty object.
     FrameKernelValueInvalid,
 
-    /// Both `procedure` and `instrument` are absent (`§10.4`).
+    /// Both `procedure` and `instrument` are absent.
     FrameProcedureOrInstrumentMissing,
 
-    /// Both `scope` and `resolution` are absent (`§10.4`).
+    /// Both `scope` and `resolution` are absent.
     FrameScopeOrResolutionMissing,
 
-    /// `extends` is present but is not a valid Reference Object (`§6.5`).
+    /// `extends` is present but is not a valid Reference Object.
     FrameExtendsInvalid,
 }
 
@@ -249,8 +249,8 @@ impl std::error::Error for FrameParseError {}
 impl Frame {
     /// Parse a JSON value into a [`Frame`].
     ///
-    /// Performs all structural and kernel checks from `apl-spec.md §6.2` and
-    /// maps every failure in `§10.4` to a distinct [`FrameParseError`] variant.
+    /// Performs all structural and kernel checks and
+    /// maps every frame failure to a distinct [`FrameParseError`] variant.
     ///
     /// # Errors
     ///
@@ -260,7 +260,7 @@ impl Frame {
     ///
     /// ```
     /// use serde_json::json;
-    /// use apl_core::core::frame::{Frame, FrameParseError};
+    /// use apl_protocol_core::core::frame::{Frame, FrameParseError};
     ///
     /// // Non-object input is rejected
     /// assert_eq!(Frame::parse(&json!(42)), Err(FrameParseError::FrameNotObject));
@@ -288,7 +288,7 @@ impl Frame {
 
         let obj = v.as_object().ok_or(FrameNotObject)?;
 
-        // version (§6.2)
+        // version
         let version_v = obj.get("version").ok_or(FrameVersionMissing)?;
         let version_str = version_v.as_str().ok_or_else(|| FrameVersionUnsupported {
             got: "<non-string>".into(),
@@ -299,10 +299,10 @@ impl Frame {
             });
         }
 
-        // observer (§6.2)
+        // observer
         let observer = parse_observer(obj.get("observer").ok_or(FrameObserverInvalid)?)?;
 
-        // aspect / invariance / exclusions (§6.2)
+        // aspect / invariance / exclusions
         let aspect = parse_unique_string_array(
             obj.get("aspect")
                 .ok_or(FrameParseError::FrameAspectInvalid)?,
@@ -319,23 +319,23 @@ impl Frame {
             FrameParseError::FrameExclusionsInvalid,
         )?;
 
-        // procedure / instrument — at least one required (§6.2 disjunction)
+        // procedure / instrument — at least one required
         let procedure = parse_optional_string_or_object(obj.get("procedure"))?;
         let instrument = parse_optional_string_or_object(obj.get("instrument"))?;
         if procedure.is_none() && instrument.is_none() {
             return Err(FrameParseError::FrameProcedureOrInstrumentMissing);
         }
 
-        // scope / resolution — at least one required (§6.2 disjunction)
+        // scope / resolution — at least one required
         let scope = parse_optional_string_or_object(obj.get("scope"))?;
         let resolution = parse_optional_string_or_object(obj.get("resolution"))?;
         if scope.is_none() && resolution.is_none() {
             return Err(FrameParseError::FrameScopeOrResolutionMissing);
         }
 
-        // SEAM(none): `extends` composition is parsed and kept, but inherited fields are not
-        // flattened; no specification closes this yet.
-        // extends (§6.5) — optional Reference Object; null treated as absent
+        // SEAM(none): `extends` composition is not implemented in v1.0; the reference is parsed and kept;
+        // inherited fields are not flattened.
+        // extends — optional Reference Object; null treated as absent
         let extends = match obj.get("extends") {
             None | Some(Value::Null) => None,
             Some(val) => Some(Reference::parse(val).map_err(|_| FrameExtendsInvalid)?),
@@ -358,8 +358,7 @@ impl Frame {
 
     /// Compute the SHA-256 of the JCS-canonical bytes of the frame's original JSON value.
     ///
-    /// This is the identity check required by `apl-spec.md §9.5`:
-    /// "hash of resolved frame MUST match pinned hash".
+    /// A resolved frame is accepted only if this hash matches the pinned hash.
     ///
     /// The hash is computed from [`Frame::raw`] (the value as returned by the
     /// resolver) rather than from a reconstruction of typed fields, so that any
@@ -369,7 +368,7 @@ impl Frame {
     ///
     /// ```
     /// use serde_json::json;
-    /// use apl_core::core::frame::Frame;
+    /// use apl_protocol_core::core::frame::Frame;
     ///
     /// let a = json!({
     ///     "version": "1.0", "observer": "o", "procedure": "p",
@@ -397,7 +396,7 @@ impl Frame {
     ///
     /// ```
     /// use serde_json::json;
-    /// use apl_core::core::frame::Frame;
+    /// use apl_protocol_core::core::frame::Frame;
     ///
     /// let v = json!({
     ///     "version": "1.0", "observer": "o", "procedure": "p",
@@ -415,7 +414,7 @@ impl Frame {
     }
 }
 
-/// Parse `observer` from its JSON value per `§6.2`.
+/// Parse `observer` from its JSON value.
 fn parse_observer(v: &Value) -> Result<Observer, FrameParseError> {
     match v {
         Value::String(s) if !s.is_empty() => Ok(Observer::String(s.clone())),
@@ -425,7 +424,7 @@ fn parse_observer(v: &Value) -> Result<Observer, FrameParseError> {
 }
 
 /// Parse an optional kernel field that MUST be either a non-empty string or a
-/// non-empty object when present (`§6.2`).
+/// non-empty object when present.
 ///
 /// `None` and JSON `null` are treated as absent (returns `Ok(None)`).
 fn parse_optional_string_or_object(
@@ -439,7 +438,7 @@ fn parse_optional_string_or_object(
     }
 }
 
-/// Parse a non-empty array of unique non-empty strings (`§6.2`).
+/// Parse a non-empty array of unique non-empty strings.
 ///
 /// Returns `err` (cloned) on any violation: not-an-array, empty array,
 /// non-string element, empty-string element, or duplicate element.
@@ -472,7 +471,7 @@ mod positive_tests {
     use serde_json::json;
 
     #[test]
-    fn ai_eval_example_from_spec_14_2() {
+    fn ai_eval_example() {
         let v = json!({
             "version": "1.0",
             "observer": "acme-eval-runner",
@@ -496,7 +495,7 @@ mod positive_tests {
     }
 
     #[test]
-    fn photojournalism_raw_sensor_from_kernel_stress_1_1() {
+    fn photojournalism_raw_sensor_secondary_domain() {
         let v = json!({
             "version": "1.0",
             "observer": {
@@ -527,7 +526,7 @@ mod positive_tests {
     }
 
     #[test]
-    fn scientific_measurement_spectrometer_from_kernel_stress_2_1() {
+    fn scientific_measurement_spectrometer_secondary_domain() {
         let v = json!({
             "version": "1.0",
             "observer": {
@@ -950,12 +949,12 @@ mod error_display_tests {
         assert!(msg.contains("extends"), "unexpected message: {msg}");
     }
 
-    // ---- Uncovered parse path: version field is non-string JSON value ----
+    // ---- Non-string `version`: version field is non-string JSON value ----
 
     #[test]
     fn version_non_string_json_value_yields_unsupported_with_non_string_tag() {
         // When `version` is a JSON number (not a string), the parser cannot call
-        // `.as_str()` and falls back to the `<non-string>` sentinel (lines 291-293).
+        // `.as_str()` and falls back to the `<non-string>` sentinel.
         let v = json!({
             "version": 1,
             "observer": "o",

@@ -1,13 +1,11 @@
-//! Diagnostic status codes per `apl-spec.md §12.3`,
-//! `apl-relation-spec.md §9`, and `apl-ai-eval-profile.md §7.8`.
+//! Diagnostic status codes of the APL core and the APL/AI-Eval profile.
 //!
-//! Diagnostics are opaque string tokens that map 1-to-1 to the kebab-case
-//! strings in the normative sources. They MUST NOT carry payload — they are
-//! opaque markers only.
+//! Diagnostics are opaque string tokens in kebab-case. They MUST NOT carry
+//! payload — they are opaque markers only.
 //!
-//! # Coverage relative to apl-spec.md §12.3 and apl-relation-spec.md §9
+//! # Coverage
 //!
-//! Not every code listed in the normative specs is exported here. apl-core
+//! Not every status code of the protocol is exported here. apl-protocol-core
 //! exports only codes that are actually emitted by this implementation.
 //! Status-marker codes and outcome-duplicate codes (e.g. `apl-invalid`,
 //! `bridged`, `comparable`) are not exported because their information is
@@ -24,7 +22,7 @@
 //! # Deserialization (whitelist)
 //!
 //! `DiagnosticCode` is deserialized against a process-wide whitelist of
-//! registered codes. apl-core auto-registers its core and pairwise constants
+//! registered codes. apl-protocol-core auto-registers its core and pairwise constants
 //! on first deserialize. Vertical profiles (e.g. `apl-ai-eval`) expose a
 //! `register()` function that downstream applications call once at startup
 //! to extend the registry with profile-specific codes. Any code NOT in the
@@ -45,14 +43,12 @@ use serde::{Deserialize, Serialize};
 
 /// An opaque diagnostic status code.
 ///
-/// Each instance wraps a `&'static str` taken verbatim from the normative
-/// source (kebab-case). Constants for every defined code are declared in this
+/// Each instance wraps a `&'static str` in kebab-case. Constants for every defined code are declared in this
 /// module.
 ///
 /// # Serialization
 ///
-/// Serializes as a plain JSON string — the same kebab-case value the normative
-/// source uses.
+/// Serializes as a plain JSON string — the same kebab-case value.
 ///
 /// # Deserialization
 ///
@@ -65,8 +61,8 @@ use serde::{Deserialize, Serialize};
 /// # Ordering
 ///
 /// The `PartialOrd`/`Ord` implementations delegate to the inner `str` and
-/// exist only for use in sorted collections. The ordering has no normative
-/// significance.
+/// exist only for use in sorted collections. The ordering has no
+/// protocol significance.
 #[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DiagnosticCode(&'static str);
@@ -74,7 +70,7 @@ pub struct DiagnosticCode(&'static str);
 impl DiagnosticCode {
     /// Construct a `DiagnosticCode` from a `&'static str`.
     ///
-    /// The string SHOULD be a kebab-case code from a normative source, but no
+    /// The string SHOULD be a kebab-case code, but no
     /// validation is performed here; the only invariant is that the string is
     /// `'static`.
     #[must_use]
@@ -82,7 +78,7 @@ impl DiagnosticCode {
         Self(code)
     }
 
-    /// Return the kebab-case string exactly as it appears in the normative source.
+    /// Return the kebab-case string exactly as it was constructed.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         self.0
@@ -90,22 +86,20 @@ impl DiagnosticCode {
 
     /// Returns `true` if this code belongs to the failure-class marker set.
     ///
-    /// Failure markers have the `failure-` prefix and are defined in
-    /// `apl-spec.md §12.3`.
+    /// Failure markers have the `failure-` prefix.
     #[must_use]
     pub fn is_failure_marker(self) -> bool {
         self.0.starts_with("failure-")
     }
 
     /// Returns `true` if this code belongs to the AI-Eval profile set
-    /// (`apl-ai-eval-profile.md §7.8`).
+    /// (the APL/AI-Eval profile).
     #[must_use]
     pub fn is_ai_eval(self) -> bool {
         self.0.starts_with("apl-ai-eval-")
     }
 
-    /// Returns `true` if this code belongs to the pairwise relation set
-    /// (`apl-relation-spec.md §9`).
+    /// Returns `true` if this code belongs to the pairwise relation set.
     #[must_use]
     pub fn is_pairwise(self) -> bool {
         matches!(
@@ -179,7 +173,7 @@ pub fn register_diagnostic_codes(codes: &[&'static str]) {
     }
 }
 
-/// Ensure all apl-core constants are registered.
+/// Ensure all apl-protocol-core constants are registered.
 ///
 /// Called automatically before the first deserialization. Downstream code
 /// does not need to call this explicitly.
@@ -295,7 +289,7 @@ impl<'de> Deserialize<'de> for DiagnosticCode {
 }
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Failure class markers
+// Failure class markers
 // ---------------------------------------------------------------------------
 
 /// Failure class marker: carrier layer failed.
@@ -314,7 +308,7 @@ pub const FAILURE_RELATION_STRUCTURE: DiagnosticCode =
     DiagnosticCode::new("failure-relation-structure");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Carrier
+// Carrier
 // ---------------------------------------------------------------------------
 
 /// Carrier signature verified successfully.
@@ -323,7 +317,7 @@ pub const CARRIER_VALID: DiagnosticCode = DiagnosticCode::new("carrier-valid");
 pub const CARRIER_INVALID: DiagnosticCode = DiagnosticCode::new("carrier-invalid");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — APL envelope
+// APL envelope
 // ---------------------------------------------------------------------------
 
 /// `metadata.apl` is present.
@@ -338,7 +332,7 @@ pub const APL_VERSION_MISSING: DiagnosticCode = DiagnosticCode::new("apl-version
 pub const APL_VERSION_UNSUPPORTED: DiagnosticCode = DiagnosticCode::new("apl-version-unsupported");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Claim structure
+// Claim structure
 // ---------------------------------------------------------------------------
 
 /// `metadata.apl.claim` is absent.
@@ -376,7 +370,7 @@ pub const APL_PREDICATE_MISSING: DiagnosticCode = DiagnosticCode::new("apl-predi
 pub const APL_CONTENT_MISSING: DiagnosticCode = DiagnosticCode::new("apl-content-missing");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Frame binding & resolution
+// Frame binding & resolution
 // ---------------------------------------------------------------------------
 
 /// Receipt is bound to a frame (`frame_ref` is present and valid).
@@ -407,12 +401,10 @@ pub const APL_FRAME_INVARIANCE_INVALID: DiagnosticCode =
 /// `frame.exclusions` fails structural validation.
 pub const APL_FRAME_EXCLUSIONS_INVALID: DiagnosticCode =
     DiagnosticCode::new("apl-frame-exclusions-invalid");
-/// Both `frame.procedure` and `frame.instrument` are absent. Per
-/// `apl-spec.md §6.1`, at least ONE of the two MUST be present.
+/// Both `frame.procedure` and `frame.instrument` are absent; at least one of the two MUST be present.
 pub const APL_FRAME_PROCEDURE_OR_INSTRUMENT_MISSING: DiagnosticCode =
     DiagnosticCode::new("apl-frame-procedure-or-instrument-missing");
-/// Both `frame.scope` and `frame.resolution` are absent. Per
-/// `apl-spec.md §6.1`, at least ONE of the two MUST be present.
+/// Both `frame.scope` and `frame.resolution` are absent; at least one of the two MUST be present.
 pub const APL_FRAME_SCOPE_OR_RESOLUTION_MISSING: DiagnosticCode =
     DiagnosticCode::new("apl-frame-scope-or-resolution-missing");
 /// `frame.kernel` is absent.
@@ -424,7 +416,7 @@ pub const APL_FRAME_KERNEL_INVALID: DiagnosticCode =
     DiagnosticCode::new("apl-frame-kernel-invalid");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Relation-layer envelope
+// Relation-layer envelope
 // ---------------------------------------------------------------------------
 
 /// `claim.related_frames` array fails structural validation.
@@ -437,14 +429,14 @@ pub const APL_TRANSFORMATION_REFS_INVALID: DiagnosticCode =
     DiagnosticCode::new("apl-transformation-refs-invalid");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Core outcome markers
+// Core outcome markers
 // ---------------------------------------------------------------------------
 
 /// Receipt passed all verifier checks.
 pub const APL_VALID: DiagnosticCode = DiagnosticCode::new("apl-valid");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Relation topology markers (single-receipt path)
+// Relation topology markers (single-receipt path)
 // ---------------------------------------------------------------------------
 
 /// The claim is not cross-frame: either `claim.related_frames` is absent, or
@@ -461,7 +453,7 @@ pub const SAME_FRAME: DiagnosticCode = DiagnosticCode::new("same-frame");
 pub const CROSS_FRAME: DiagnosticCode = DiagnosticCode::new("cross-frame");
 
 // ---------------------------------------------------------------------------
-// apl-spec.md §12.3 — Transformation markers
+// Transformation markers
 // ---------------------------------------------------------------------------
 
 /// A transformation is declared for this pair (`claim.transformation_refs` is present).
@@ -470,7 +462,7 @@ pub const TRANSFORMATION_DECLARED: DiagnosticCode = DiagnosticCode::new("transfo
 pub const TRANSFORMATION_MISSING: DiagnosticCode = DiagnosticCode::new("transformation-missing");
 
 // ---------------------------------------------------------------------------
-// apl-relation-spec.md §9 — Pairwise diagnostics
+// Pairwise diagnostics
 // ---------------------------------------------------------------------------
 
 /// The left receipt of the pair is `apl-invalid`.

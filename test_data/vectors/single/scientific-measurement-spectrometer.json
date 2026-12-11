@@ -1,7 +1,7 @@
 {
   "name": "scientific-measurement-spectrometer",
-  "description": "Secondary-domain vector from apl-kernel-stress-test.md §2.1 — an ICP-MS spectrometer concentration measurement. Demonstrates that the core frame kernel works for scientific measurement (both procedure and instrument present, scope and resolution present).",
-  "source": "apl-kernel-stress-test.md §2.1",
+  "description": "Secondary-domain vector — an ICP-MS spectrometer concentration measurement. Demonstrates that the core frame kernel works for scientific measurement (both procedure and instrument present, scope and resolution present).",
+  "source": "fabricated — secondary-domain vector",
   "metadata_apl": {
     "version": "1.0",
     "claim": {

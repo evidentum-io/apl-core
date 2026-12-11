@@ -1,7 +1,7 @@
 {
   "name": "valid-observation",
-  "description": "Canonical AI-Eval observation from apl-spec.md §14.2 — a minimal core-valid receipt with a single accuracy aspect, score predicate, and a properly formed frame.",
-  "source": "apl-spec.md §14.2",
+  "description": "Canonical AI-Eval observation — a minimal core-valid receipt with a single accuracy aspect, score predicate, and a properly formed frame.",
+  "source": "canonical AI-Eval observation",
   "metadata_apl": {
     "version": "1.0",
     "claim": {

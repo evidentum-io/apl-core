@@ -1,4 +1,4 @@
-//! Failure classes per `apl-spec.md §10`.
+//! Failure classes.
 //!
 //! A failure class is a coarse marker attached to an invalid receipt. An
 //! `apl-valid` receipt MUST have an empty `failure_classes` collection. An
@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Failure classes per `apl-spec.md §10`.
+/// Failure classes.
 ///
 /// Verifier SHOULD classify each invalid receipt into one or more failure
 /// classes. An `apl-valid` receipt MUST report an empty `failure_classes`.
@@ -14,32 +14,28 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FailureClass {
-    /// Carrier proof failed verification (`apl-spec.md §10.1`).
+    /// Carrier proof failed verification.
     CarrierFailure,
 
-    /// `metadata.apl` structure is missing or violates typing rules
-    /// (`apl-spec.md §10.2`).
+    /// `metadata.apl` structure is missing or violates typing rules.
     ClaimStructureFailure,
 
-    /// `frame_ref` or related reference object is missing or malformed
-    /// (`apl-spec.md §10.3`).
+    /// `frame_ref` or related reference object is missing or malformed.
     ReferenceFailure,
 
-    /// Frame cannot be resolved, hash mismatch, or kernel violation
-    /// (`apl-spec.md §10.4`).
+    /// Frame cannot be resolved, hash mismatch, or kernel violation.
     FrameFailure,
 
-    /// `claim.aspect_refs` element not in `frame.aspect`
-    /// (`apl-spec.md §10.5`).
+    /// `claim.aspect_refs` element not in `frame.aspect`.
     SemanticLinkageFailure,
 
     /// `claim.related_frames`, `bridge_refs`, or `transformation_refs` is
-    /// structurally invalid (`apl-spec.md §10.6`).
+    /// structurally invalid.
     RelationStructureFailure,
 }
 
 impl FailureClass {
-    /// Kebab-case string exactly as it appears in normative text.
+    /// Kebab-case string used on the wire.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -81,7 +77,7 @@ impl FailureClass {
 mod tests {
     use super::*;
 
-    /// The exact six failure classes enumerated in `apl-spec.md §10`.
+    /// The enum has exactly six failure classes.
     #[test]
     fn failure_class_count_is_six() {
         let all = [

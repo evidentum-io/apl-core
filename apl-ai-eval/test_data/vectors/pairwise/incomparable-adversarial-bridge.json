@@ -1,7 +1,7 @@
 {
   "name": "incomparable-adversarial-bridge",
-  "description": "Adversarial bridge from apl-ai-eval-profile.md §11. The bridge claims runner-equivalence but source_frame has aspect 'accuracy' while target_frame has aspect 'judge-score' — an aspect family mismatch. The profile must reject this bridge and the pair must be incomparable.",
-  "source": "apl-ai-eval-profile.md §11",
+  "description": "Adversarial bridge. The bridge claims runner-equivalence but source_frame has aspect 'accuracy' while target_frame has aspect 'judge-score' — an aspect family mismatch. The profile must reject this bridge and the pair must be incomparable.",
+  "source": "fabricated — AI-Eval profile vector",
   "left": {
     "metadata_apl": {
       "version": "1.0",

@@ -1,9 +1,9 @@
-//! `VerifierOutput` and related types per `apl-spec.md §13`.
+//! `VerifierOutput` and related types.
 //!
 //! These types carry the result of a single-receipt verification call
 //! or a pairwise relation evaluation. All types implement `Serialize`
-//! and `Deserialize` with field names and enum values matching the
-//! normative JSON shape of `apl-spec.md §13`.
+//! and `Deserialize`; the JSON field names, enum values and field order are
+//! those of this library's serialization.
 
 use serde::{Deserialize, Serialize};
 
@@ -14,10 +14,10 @@ use crate::failure::FailureClass;
 // Enums
 // ---------------------------------------------------------------------------
 
-/// Outcome of APL core verification per `apl-spec.md §13`.
+/// Outcome of APL core verification.
 ///
-/// A receipt either passes all 14 normative checks (`AplValid`) or fails at
-/// least one (`AplInvalid`). When `AplInvalid`, `failure_classes` and
+/// A receipt either passes the mandatory core verification (`AplValid`) or fails
+/// it (`AplInvalid`). When `AplInvalid`, `failure_classes` and
 /// `diagnostics` carry the full error record.
 ///
 /// # JSON Serialization
@@ -26,16 +26,19 @@ use crate::failure::FailureClass;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CoreOutcome {
-    /// All 14 normative checks passed.
+    /// The mandatory core verification passed.
     AplValid,
-    /// At least one normative check failed.
+    /// The mandatory core verification failed.
     AplInvalid,
 }
 
-/// Relation-layer outcome per `apl-spec.md §13` and `apl-relation-spec.md §7`.
+/// Relation-layer outcome.
 ///
 /// Single-receipt verification always returns `RelationNotEvaluated`.
-/// Pairwise evaluation returns one of the other variants.
+/// Pairwise evaluation returns `RelationNotEvaluated` when either side is
+/// core-invalid, the query is invalid, a query precondition fails, or a
+/// profile check rejects the pair; otherwise it returns one of the other
+/// variants.
 ///
 /// # JSON Serialization
 ///
@@ -58,13 +61,13 @@ pub enum RelationOutcome {
 // VerifierOutput
 // ---------------------------------------------------------------------------
 
-/// Full output of a verification call per `apl-spec.md §13`.
+/// Full output of a verification call.
 ///
 /// Produced by single-receipt verification or pairwise evaluation.
 ///
 /// # Field Order
 ///
-/// Fields are declared in the canonical order specified by `apl-spec.md §13`:
+/// Fields are declared in this order, which is the order of this library's serialization:
 /// `core_outcome`, `relation_outcome`, `failure_classes`, `diagnostics`.
 /// `serde` emits fields in declaration order, ensuring stable wire output.
 ///
@@ -87,14 +90,14 @@ pub struct VerifierOutput {
     pub relation_outcome: RelationOutcome,
     /// Zero or more failure classes; empty iff `core_outcome == AplValid`.
     pub failure_classes: Vec<FailureClass>,
-    /// Ordered diagnostic codes per `apl-spec.md §12.3`.
+    /// Ordered diagnostic codes.
     pub diagnostics: Vec<DiagnosticCode>,
 }
 
 impl VerifierOutput {
-    /// Serialize to compact JSON per `apl-spec.md §13`.
+    /// Serialize to compact JSON.
     ///
-    /// Field order matches the normative shape: `core_outcome`,
+    /// Field order is: `core_outcome`,
     /// `relation_outcome`, `failure_classes`, `diagnostics`.
     ///
     /// # Panics
@@ -149,10 +152,10 @@ pub struct SideCore {
     pub failure_classes: Vec<FailureClass>,
 }
 
-/// Output of pairwise relation evaluation per `apl-spec.md §13` and
-/// `apl-relation-spec.md §7.8`.
+/// Output of pairwise relation evaluation.
 ///
-/// Produced by `evaluate_relation`. The `left` and `right` fields carry
+/// Produced by `evaluate_relation`. The `left`/`right` layout is the representation
+/// used by this library. The `left` and `right` fields carry
 /// condensed per-side core results. The `relation_outcome` and `diagnostics`
 /// fields carry the pairwise relation result.
 ///
@@ -174,7 +177,7 @@ pub struct PairwiseOutput {
     pub right: SideCore,
     /// Pairwise relation outcome.
     pub relation_outcome: RelationOutcome,
-    /// Pairwise diagnostics per `apl-relation-spec.md §9`.
+    /// Pairwise diagnostics.
     pub diagnostics: Vec<DiagnosticCode>,
 }
 
@@ -228,7 +231,7 @@ mod tests {
     };
 
     // -----------------------------------------------------------------------
-    // Basic variant tests (pre-existing)
+    // Basic variant tests
     // -----------------------------------------------------------------------
 
     #[test]
@@ -273,7 +276,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // Serialization shape tests (AC1-AC9)
+    // Serialization shape tests
     // -----------------------------------------------------------------------
 
     #[test]
@@ -285,13 +288,13 @@ mod tests {
             diagnostics: vec![CARRIER_VALID, APL_PRESENT, APL_FRAME_BOUND],
         };
         let j = serde_json::to_string(&o).unwrap();
-        // Exact shape from apl-spec.md §13.
+        // Exact serialized shape, including field order.
         let expected = r#"{"core_outcome":"apl-valid","relation_outcome":"relation-not-evaluated","failure_classes":[],"diagnostics":["carrier-valid","apl-present","apl-frame-bound"]}"#;
         assert_eq!(j, expected);
     }
 
     #[test]
-    fn invalid_output_shape_from_spec() {
+    fn invalid_output_shape_example() {
         let o = VerifierOutput {
             core_outcome: CoreOutcome::AplInvalid,
             relation_outcome: RelationOutcome::RelationNotEvaluated,
