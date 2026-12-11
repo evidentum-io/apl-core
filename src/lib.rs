@@ -8,7 +8,7 @@
 //! - **Structural validation** of APL claims, frames, bridges, transformations
 //! - **Single-receipt verification** per `apl-spec.md §11`
 //! - **Pairwise relation evaluation** per `apl-relation-spec.md §7`
-//! - **Canonical equality** helpers over JCS (via `atl-core::jcs`)
+//! - **Canonical equality** helpers over JCS (via `atl-core`)
 //! - **Pluggable vertical profiles** via the [`profile::trait_def::Profile`] trait
 //! - **Trait-based dependency injection** for carrier verification and artifact
 //!   resolution
@@ -16,6 +16,13 @@
 //! apl-core contains NO I/O and NO carrier cryptography. The [`CarrierVerifier`]
 //! trait is the sole integration point with the carrier layer (typically
 //! `atl-core`, wired through `apl-cli`).
+//!
+//! ## Limitations
+//!
+//! A build with the `serde_json/arbitrary_precision` feature enabled, including
+//! through feature unification elsewhere in the dependency graph, is not
+//! supported. In such a build canonical identity computation does not converge
+//! and artifacts are rejected.
 //!
 //! ## Quick Start: Verify a Single Receipt
 //!
