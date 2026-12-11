@@ -22,8 +22,9 @@ use serde_json::Value;
 
 /// Pairwise relation query per `apl-relation-spec.md §3.1`.
 ///
-/// Structural-and-typing validity is guaranteed for every field once this
-/// struct is constructed.  Subset and match checks against claim data are
+/// [`RelationQuery::parse`] guarantees structural-and-typing validity; because
+/// the fields are public, [`RelationQuery::validate`] re-checks the same rules
+/// for hand-built values.  Subset and match checks against claim data are
 /// performed by RELATION-1 (steps 4–7 of the pairwise algorithm).
 ///
 /// # Ordering
@@ -161,6 +162,51 @@ impl RelationQuery {
             relation_type,
         })
     }
+
+    /// Check the structural invariants of an already constructed query.
+    ///
+    /// All fields are public, so a query built without [`RelationQuery::parse`]
+    /// may violate the rules of `apl-relation-spec.md §3.1`. This is the
+    /// single check of those rules: the pairwise verifier calls it on every
+    /// query it receives.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`RelationQueryParseError`] variant for the first violated
+    /// rule (`LeftAspectsInvalid`, `RightAspectsInvalid`, `PredicateInvalid`,
+    /// `RelationTypeInvalid`).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use apl_core::core::relation::{RelationQuery, RelationQueryParseError};
+    ///
+    /// let q = RelationQuery {
+    ///     left_aspects: vec![],
+    ///     right_aspects: vec!["a".to_owned()],
+    ///     predicate: "p".to_owned(),
+    ///     relation_type: "t".to_owned(),
+    /// };
+    /// assert_eq!(q.validate(), Err(RelationQueryParseError::LeftAspectsInvalid));
+    /// ```
+    pub fn validate(&self) -> Result<(), RelationQueryParseError> {
+        use RelationQueryParseError::{
+            LeftAspectsInvalid, PredicateInvalid, RelationTypeInvalid, RightAspectsInvalid,
+        };
+        if !is_unique_nonempty(&self.left_aspects) {
+            return Err(LeftAspectsInvalid);
+        }
+        if !is_unique_nonempty(&self.right_aspects) {
+            return Err(RightAspectsInvalid);
+        }
+        if self.predicate.is_empty() {
+            return Err(PredicateInvalid);
+        }
+        if self.relation_type.is_empty() {
+            return Err(RelationTypeInvalid);
+        }
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -180,22 +226,27 @@ fn parse_unique_nonempty_string_array(
     err: RelationQueryParseError,
 ) -> Result<Vec<String>, RelationQueryParseError> {
     let arr = v.as_array().ok_or_else(|| err.clone())?;
-    if arr.is_empty() {
-        return Err(err);
+    let out = arr
+        .iter()
+        .map(|item| item.as_str().map(str::to_owned))
+        .collect::<Option<Vec<String>>>()
+        .ok_or_else(|| err.clone())?;
+    if is_unique_nonempty(&out) {
+        Ok(out)
+    } else {
+        Err(err)
     }
-    let mut out = Vec::with_capacity(arr.len());
-    let mut seen = HashSet::new();
-    for item in arr {
-        let s = item.as_str().ok_or_else(|| err.clone())?;
-        if s.is_empty() {
-            return Err(err.clone());
-        }
-        if !seen.insert(s.to_owned()) {
-            return Err(err.clone());
-        }
-        out.push(s.to_owned());
+}
+
+/// `true` if the list is non-empty and holds only unique, non-empty strings.
+fn is_unique_nonempty(items: &[String]) -> bool {
+    if items.is_empty() {
+        return false;
     }
-    Ok(out)
+    let mut seen = HashSet::with_capacity(items.len());
+    items
+        .iter()
+        .all(|s| !s.is_empty() && seen.insert(s.as_str()))
 }
 
 // ---------------------------------------------------------------------------
@@ -223,6 +274,43 @@ mod tests {
         assert_eq!(q.right_aspects, vec!["accuracy".to_owned()]);
         assert_eq!(q.predicate, "score");
         assert_eq!(q.relation_type, "score-delta");
+    }
+
+    #[test]
+    fn validate_accepts_parsed_query_and_rejects_hand_built_violations() {
+        let q = RelationQuery::parse(&base()).unwrap();
+        assert_eq!(q.validate(), Ok(()));
+
+        let mut bad = q.clone();
+        bad.left_aspects.clear();
+        assert_eq!(
+            bad.validate(),
+            Err(RelationQueryParseError::LeftAspectsInvalid)
+        );
+        let mut bad = q.clone();
+        bad.right_aspects = vec!["a".to_owned(), "a".to_owned()];
+        assert_eq!(
+            bad.validate(),
+            Err(RelationQueryParseError::RightAspectsInvalid)
+        );
+        let mut bad = q.clone();
+        bad.left_aspects = vec![String::new()];
+        assert_eq!(
+            bad.validate(),
+            Err(RelationQueryParseError::LeftAspectsInvalid)
+        );
+        let mut bad = q.clone();
+        bad.predicate.clear();
+        assert_eq!(
+            bad.validate(),
+            Err(RelationQueryParseError::PredicateInvalid)
+        );
+        let mut bad = q;
+        bad.relation_type.clear();
+        assert_eq!(
+            bad.validate(),
+            Err(RelationQueryParseError::RelationTypeInvalid)
+        );
     }
 
     #[test]

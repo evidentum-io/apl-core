@@ -280,7 +280,7 @@ mod tests {
     fn make_claim() -> Claim {
         let h = format!("sha256:{}", "1".repeat(64));
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -294,7 +294,7 @@ mod tests {
 
     fn make_frame() -> Frame {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "procedure": "p",
             "aspect": ["accuracy"],
@@ -453,7 +453,7 @@ mod tests {
         let h_src = format!("sha256:{}", "a".repeat(64));
         let h_tgt = format!("sha256:{}", "b".repeat(64));
         let bridge_value = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": h_src },
             "target_frame": { "hash": h_tgt },
             "comparison_scope": {

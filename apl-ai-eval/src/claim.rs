@@ -393,7 +393,7 @@ mod claim_tests {
 
     fn valid_ai_eval_claim() -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -430,7 +430,7 @@ mod claim_tests {
     #[test]
     fn rejects_predicate_not_score() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -461,7 +461,7 @@ mod claim_tests {
     #[test]
     fn rejects_multiple_aspect_refs() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -492,7 +492,7 @@ mod claim_tests {
     #[test]
     fn rejects_aspect_not_in_allowed_set() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -523,7 +523,7 @@ mod claim_tests {
     #[test]
     fn rejects_subject_type_not_model_build() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -554,7 +554,7 @@ mod claim_tests {
     #[test]
     fn rejects_subject_type_missing() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -584,7 +584,7 @@ mod claim_tests {
     #[test]
     fn rejects_artifact_digest_missing() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -614,7 +614,7 @@ mod claim_tests {
     #[test]
     fn rejects_artifact_digest_invalid_format() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -650,7 +650,7 @@ mod claim_tests {
     #[test]
     fn rejects_subject_without_id_as_absent() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -683,7 +683,7 @@ mod claim_tests {
     /// `check_subject` that Core already gates at parse time.
     fn claim_with_raw_subject(subject_map: serde_json::Map<String, serde_json::Value>) -> Claim {
         Claim {
-            version: "0.1".to_owned(),
+            version: "1.0".to_owned(),
             frame_ref: Reference {
                 hash: Hash::from_bytes([0x11u8; 32]),
                 resolver_hint: None,
@@ -750,7 +750,7 @@ mod claim_tests {
     #[test]
     fn rejects_unit_out_of_set() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -781,7 +781,7 @@ mod claim_tests {
     #[test]
     fn rejects_aspect_metric_mismatch() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -812,7 +812,7 @@ mod claim_tests {
     #[test]
     fn accepts_pass_at_k_pattern() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -841,7 +841,7 @@ mod claim_tests {
     #[test]
     fn rejects_pass_at_zero() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -871,7 +871,7 @@ mod claim_tests {
     #[test]
     fn invalid_profile_example_from_spec_12_rejected() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "model:acme-gpt-7b" },
@@ -912,7 +912,7 @@ mod cross_check_tests {
 
     fn make_claim(aspect: &str, benchmark_id: &str) -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -938,7 +938,7 @@ mod cross_check_tests {
 
     fn make_frame(aspect: &str, benchmark_id: &str) -> Frame {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -1008,7 +1008,7 @@ mod pairwise_gate_tests {
 
     fn make_claim_score(aspect: &str) -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1034,7 +1034,7 @@ mod pairwise_gate_tests {
 
     fn make_frame_simple() -> Frame {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "p",
             "aspect": ["accuracy"],
@@ -1091,7 +1091,7 @@ mod pairwise_gate_tests {
         let f1 = make_frame_simple();
         let f2 = {
             let v = json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "other",
                 "procedure": "p",
                 "aspect": ["accuracy"],
@@ -1236,7 +1236,7 @@ mod cross_check_guard_tests {
 
     fn make_claim_two_aspects() -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1262,7 +1262,7 @@ mod cross_check_guard_tests {
 
     fn make_frame_two_aspects() -> Frame {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "p",
             "aspect": ["accuracy", "pass-rate"],
@@ -1275,7 +1275,7 @@ mod cross_check_guard_tests {
 
     fn make_frame_one_aspect(aspect: &str, benchmark_id: &str) -> Frame {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -1299,7 +1299,7 @@ mod cross_check_guard_tests {
 
     fn make_claim_one_aspect(aspect: &str, benchmark_id: &str) -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1348,7 +1348,7 @@ mod cross_check_guard_tests {
     fn cross_check_rejects_when_frame_scope_has_no_benchmark_id() {
         let claim = make_claim_one_aspect("accuracy", "mmlu");
         let frame_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "p",
             "aspect": ["accuracy"],
@@ -1380,7 +1380,7 @@ mod subject_optional_fields_tests {
     #[test]
     fn rejects_build_id_non_string() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1412,7 +1412,7 @@ mod subject_optional_fields_tests {
     #[test]
     fn rejects_provider_empty_string() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1444,7 +1444,7 @@ mod subject_optional_fields_tests {
     #[test]
     fn rejects_model_family_non_string() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1488,7 +1488,7 @@ mod content_validation_tests {
 
     fn base_claim_with_content(content: serde_json::Value) -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1638,7 +1638,7 @@ mod content_validation_tests {
     #[test]
     fn accepts_judge_score_aspect_metric() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1666,7 +1666,7 @@ mod content_validation_tests {
     #[test]
     fn accepts_pass_rate_literal_metric() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -1694,7 +1694,7 @@ mod content_validation_tests {
     #[test]
     fn accepts_tool_success_rate_aspect_metric() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {

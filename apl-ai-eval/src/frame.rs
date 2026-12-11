@@ -124,7 +124,7 @@ mod frame_tests {
 
     fn valid_ai_eval_frame() -> Frame {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -158,7 +158,7 @@ mod frame_tests {
     #[test]
     fn rejects_procedure_not_object() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "lm-eval-harness",
             "aspect": ["accuracy"],
@@ -184,7 +184,7 @@ mod frame_tests {
     #[test]
     fn rejects_procedure_missing_runner_id() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "grader_id": "g" },
             "aspect": ["accuracy"],
@@ -209,7 +209,7 @@ mod frame_tests {
     #[test]
     fn rejects_procedure_missing_grader_id() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r" },
             "aspect": ["accuracy"],
@@ -234,7 +234,7 @@ mod frame_tests {
     #[test]
     fn rejects_scope_missing_dataset_split() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r", "grader_id": "g" },
             "aspect": ["accuracy"],
@@ -259,7 +259,7 @@ mod frame_tests {
     #[test]
     fn rejects_missing_required_exclusion() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r", "grader_id": "g" },
             "aspect": ["accuracy"],
@@ -287,7 +287,7 @@ mod frame_tests {
     #[test]
     fn rejects_aspect_not_in_allowed_set() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r", "grader_id": "g" },
             "aspect": ["deployment-safety"],
@@ -312,7 +312,7 @@ mod frame_tests {
     #[test]
     fn rejects_scope_not_object() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r", "grader_id": "g" },
             "aspect": ["accuracy"],
@@ -336,7 +336,7 @@ mod frame_tests {
     #[test]
     fn rejects_scope_missing_benchmark_variant() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r", "grader_id": "g" },
             "aspect": ["accuracy"],
@@ -361,7 +361,7 @@ mod frame_tests {
     #[test]
     fn rejects_aspect_cardinality_two() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r", "grader_id": "g" },
             "aspect": ["accuracy", "pass-rate"],
@@ -387,7 +387,7 @@ mod frame_tests {
     #[test]
     fn rejects_runner_id_empty_string() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "", "grader_id": "g" },
             "aspect": ["accuracy"],
@@ -413,7 +413,7 @@ mod frame_tests {
     #[test]
     fn rejects_grader_id_empty_string() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": { "runner_id": "r", "grader_id": "" },
             "aspect": ["accuracy"],
@@ -445,7 +445,7 @@ mod frame_tests {
     #[test]
     fn accepts_10_2_gpqa_diamond() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -471,7 +471,7 @@ mod frame_tests {
     #[test]
     fn accepts_10_3_humaneval_pass_rate() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "evalplus@0.2.0",
@@ -497,7 +497,7 @@ mod frame_tests {
     #[test]
     fn accepts_10_4_agentbench_tool_success() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "agentbench@1.0.0",

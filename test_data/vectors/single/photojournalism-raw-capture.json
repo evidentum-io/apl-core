@@ -3,7 +3,7 @@
   "description": "Secondary-domain vector from apl-kernel-stress-test.md §1.1 — a raw sensor capture observation. Demonstrates that the core frame kernel (observer + instrument + aspect + resolution + invariance + exclusions) works outside the AI-Eval domain.",
   "source": "apl-kernel-stress-test.md §1.1",
   "metadata_apl": {
-    "version": "0.1",
+    "version": "1.0",
     "claim": {
       "kind": "observation",
       "subject": {
@@ -24,7 +24,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": {
         "id": "reuters-camera-17",
         "organization": "reuters"

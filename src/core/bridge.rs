@@ -29,7 +29,7 @@ use crate::core::jcs::canonical_hash;
 /// comparison requires two bridges (`apl-spec.md §7.4`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bridge {
-    /// Bridge schema version. MUST be `"0.1"` for this implementation.
+    /// Bridge schema version. MUST be `"1.0"` for this implementation.
     pub version: String,
     /// Reference to the source frame (`apl-spec.md §7.2`). REQUIRED.
     pub source_frame: Reference,
@@ -71,7 +71,7 @@ pub enum BridgeParseError {
 
     /// The `version` field is missing.
     VersionMissing,
-    /// The `version` field is present but not `"0.1"`. Contains the actual value observed.
+    /// The `version` field is present but not `"1.0"`. Contains the actual value observed.
     VersionUnsupported {
         /// The version string that was found (or `"<non-string>"` if not a string).
         got: String,
@@ -143,7 +143,7 @@ impl Bridge {
     /// }
     ///
     /// let value = json!({
-    ///     "version": "0.1",
+    ///     "version": "1.0",
     ///     "source_frame": { "hash": h(0xaa) },
     ///     "target_frame": { "hash": h(0xbb) },
     ///     "comparison_scope": {
@@ -156,7 +156,7 @@ impl Bridge {
     /// });
     ///
     /// let bridge = Bridge::parse(&value).unwrap();
-    /// assert_eq!(bridge.version, "0.1");
+    /// assert_eq!(bridge.version, "1.0");
     /// assert!(bridge.assumptions.is_empty());
     /// assert!(bridge.losses.is_empty());
     /// ```
@@ -175,7 +175,7 @@ impl Bridge {
             .ok_or_else(|| BridgeParseError::VersionUnsupported {
                 got: "<non-string>".into(),
             })?;
-        if version_str != "0.1" {
+        if version_str != crate::ARTIFACT_VERSION {
             return Err(BridgeParseError::VersionUnsupported {
                 got: version_str.to_owned(),
             });
@@ -226,7 +226,7 @@ impl Bridge {
     /// }
     ///
     /// let value = json!({
-    ///     "version": "0.1",
+    ///     "version": "1.0",
     ///     "source_frame": { "hash": h(0xaa) },
     ///     "target_frame": { "hash": h(0xbb) },
     ///     "comparison_scope": {
@@ -342,7 +342,7 @@ mod positive_tests {
 
     fn minimal_bridge() -> Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": h(0xaa) },
             "target_frame": { "hash": h(0xbb) },
             "comparison_scope": {
@@ -358,7 +358,7 @@ mod positive_tests {
     #[test]
     fn accepts_minimal() {
         let b = Bridge::parse(&minimal_bridge()).unwrap();
-        assert_eq!(b.version, "0.1");
+        assert_eq!(b.version, "1.0");
         assert_eq!(b.source_frame.hash.to_string(), h(0xaa));
         assert_eq!(b.target_frame.hash.to_string(), h(0xbb));
         assert_eq!(b.comparison_scope.relation_type, "score-delta");
@@ -400,7 +400,7 @@ mod positive_tests {
         // serde_json with preserve_order maintains insertion order, so we compare
         // canonical_hash which must normalize key ordering via JCS.
         let v1 = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": h(0xaa) },
             "target_frame": { "hash": h(0xbb) },
             "comparison_scope": {
@@ -422,7 +422,7 @@ mod positive_tests {
             },
             "target_frame": { "hash": h(0xbb) },
             "source_frame": { "hash": h(0xaa) },
-            "version": "0.1"
+            "version": "1.0"
         });
         let b1 = Bridge::parse(&v1).unwrap();
         let b2 = Bridge::parse(&v2).unwrap();
@@ -462,7 +462,7 @@ mod negative_tests {
 
     fn base() -> Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": h(0xaa) },
             "target_frame": { "hash": h(0xbb) },
             "comparison_scope": {

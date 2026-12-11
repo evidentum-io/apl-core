@@ -3,7 +3,7 @@
   "description": "Profile-conformant AI-Eval observation using the mmlu-default-dev-accuracy-v1 reference frame from apl-ai-eval-profile.md §10.1. The claim fully satisfies both core and AI-Eval profile invariants.",
   "source": "apl-ai-eval-profile.md §10.1",
   "metadata_apl": {
-    "version": "0.1",
+    "version": "1.0",
     "claim": {
       "kind": "observation",
       "subject": {
@@ -32,7 +32,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": {
         "id": "acme-eval-lab"
       },

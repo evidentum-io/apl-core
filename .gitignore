@@ -5,3 +5,6 @@ docs-md/
 # Added by cargo
 
 /target
+
+# Local override for development against a sibling atl-core checkout
+/.cargo/

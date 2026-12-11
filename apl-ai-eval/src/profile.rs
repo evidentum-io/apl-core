@@ -173,7 +173,7 @@ mod mod_tests {
         ]);
 
         let src = Frame::parse(&json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -187,7 +187,7 @@ mod mod_tests {
         .expect("valid source frame fixture");
 
         let tgt = Frame::parse(&json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "custom-runner@2.1",
@@ -201,7 +201,7 @@ mod mod_tests {
         .expect("valid target frame fixture");
 
         let bridge = Bridge::parse(&json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src.canonical_hash().to_string() },
             "target_frame": { "hash": tgt.canonical_hash().to_string() },
@@ -236,7 +236,7 @@ mod mod_tests {
     #[test]
     fn check_claim_delegates_via_dyn_profile() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {

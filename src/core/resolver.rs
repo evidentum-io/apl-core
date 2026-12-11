@@ -259,7 +259,7 @@ mod frame_resolver_tests {
 
     fn sample_frame() -> Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "procedure": "p",
             "aspect": ["a"],
@@ -410,7 +410,7 @@ mod bridge_resolver_tests {
     fn bridge_lookup_works() {
         let mut r = InMemoryBridgeResolver::new();
         let b = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": format!("sha256:{}", "0".repeat(64)) },
             "target_frame": { "hash": format!("sha256:{}", "1".repeat(64)) },
             "comparison_scope": {

@@ -1,8 +1,8 @@
 [package]
 name = "apl-ai-eval"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
-rust-version = "1.75.0"
+rust-version = "1.92.0"
 license = "Apache-2.0"
 description = "AI-Eval vertical profile for APL Protocol (reference implementation of APL/AI-Eval v1.0)"
 repository = "https://github.com/evidentum-io/apl-core"

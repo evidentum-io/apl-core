@@ -518,7 +518,7 @@ fn all_pairwise_vectors_ai_eval() {
 fn two_mmlu_scores_incomparable_with_ai_eval_profile() {
     setup();
     let frame_a = serde_json::json!({
-        "version": "0.1",
+        "version": "1.0",
         "observer": { "id": "acme-eval-lab" },
         "procedure": {
             "runner_id": "lm-eval-harness@0.4.2",
@@ -540,7 +540,7 @@ fn two_mmlu_scores_incomparable_with_ai_eval_profile() {
         ]
     });
     let frame_b = serde_json::json!({
-        "version": "0.1",
+        "version": "1.0",
         "observer": { "id": "acme-eval-lab" },
         "procedure": {
             "runner_id": "custom-runner@2.1",
@@ -571,7 +571,7 @@ fn two_mmlu_scores_incomparable_with_ai_eval_profile() {
 
     let meta_left = serde_json::json!({
         "apl": {
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {
@@ -598,7 +598,7 @@ fn two_mmlu_scores_incomparable_with_ai_eval_profile() {
     });
     let meta_right = serde_json::json!({
         "apl": {
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {

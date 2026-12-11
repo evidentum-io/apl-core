@@ -3,7 +3,7 @@
   "description": "Receipt where frame_ref.hash is absent — the reference object fails structural validation at apl-spec.md §5.3. Core verifier must return apl-invalid + reference-failure.",
   "source": "fabricated — frame_ref.hash missing",
   "metadata_apl": {
-    "version": "0.1",
+    "version": "1.0",
     "claim": {
       "kind": "observation",
       "subject": {

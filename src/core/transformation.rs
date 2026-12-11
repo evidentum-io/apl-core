@@ -18,13 +18,13 @@
 //! use apl_core::core::transformation::Transformation;
 //!
 //! let v = json!({
-//!     "version":   "0.1",
+//!     "version":   "1.0",
 //!     "procedure": "raw-to-jpeg-export",
 //!     "preserves": ["aspect-ratio"],
 //!     "losses":    ["color-grade"]
 //! });
 //! let t = Transformation::parse(&v).unwrap();
-//! assert_eq!(t.version, "0.1");
+//! assert_eq!(t.version, "1.0");
 //! let _ = t.canonical_hash();
 //! ```
 
@@ -47,7 +47,7 @@ use crate::core::{frame::StringOrObject, hash::Hash, jcs::canonical_hash};
 /// [`TransformationParseError::LossesMissing`] (a distinct error).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Transformation {
-    /// Always `"0.1"` for APL Core v0.1.
+    /// Always `"1.0"` for APL Core v1.0.
     pub version: String,
     /// Identifier or description of the conversion procedure.
     ///
@@ -73,7 +73,7 @@ pub enum TransformationParseError {
     TransformationNotObject,
     /// `"version"` key is absent.
     VersionMissing,
-    /// `"version"` value is present but not `"0.1"`.
+    /// `"version"` value is present but not `"1.0"`.
     VersionUnsupported {
         /// The unsupported version string that was found.
         got: String,
@@ -97,7 +97,7 @@ impl Transformation {
     ///
     /// Enforces the full grammar from `apl-spec.md §8.2`–`§8.3`:
     ///
-    /// - `version` MUST equal `"0.1"`.
+    /// - `version` MUST equal `"1.0"`.
     /// - `procedure` MUST be a non-empty string or a non-empty object.
     /// - `preserves` MUST be present and contain only unique non-empty strings.
     /// - `losses` MUST be present and contain only unique non-empty strings.
@@ -132,7 +132,7 @@ impl Transformation {
             .ok_or_else(|| VersionUnsupported {
                 got: "<non-string>".into(),
             })?;
-        if version_str != "0.1" {
+        if version_str != crate::ARTIFACT_VERSION {
             return Err(VersionUnsupported {
                 got: version_str.to_owned(),
             });
@@ -177,7 +177,7 @@ impl Transformation {
     /// use apl_core::core::transformation::Transformation;
     ///
     /// let v = json!({
-    ///     "version": "0.1",
+    ///     "version": "1.0",
     ///     "procedure": "export",
     ///     "preserves": [],
     ///     "losses": []
@@ -225,7 +225,7 @@ mod positive_tests {
 
     fn minimal() -> serde_json::Value {
         json!({
-            "version":   "0.1",
+            "version":   "1.0",
             "procedure": "raw-to-jpeg-export",
             "preserves": [],
             "losses":    []
@@ -237,7 +237,7 @@ mod positive_tests {
     #[test]
     fn accepts_minimal() {
         let t = Transformation::parse(&minimal()).unwrap();
-        assert_eq!(t.version, "0.1");
+        assert_eq!(t.version, "1.0");
         assert!(matches!(t.procedure, StringOrObject::String(_)));
     }
 
@@ -280,7 +280,7 @@ mod positive_tests {
     #[test]
     fn hash_is_key_order_independent() {
         let ordered = json!({
-            "version":   "0.1",
+            "version":   "1.0",
             "procedure": "export",
             "preserves": [],
             "losses":    []
@@ -289,7 +289,7 @@ mod positive_tests {
             "losses":    [],
             "preserves": [],
             "procedure": "export",
-            "version":   "0.1"
+            "version":   "1.0"
         });
         let a = Transformation::parse(&ordered).unwrap();
         let b = Transformation::parse(&reordered).unwrap();
@@ -305,7 +305,7 @@ mod negative_tests {
 
     fn base() -> serde_json::Value {
         json!({
-            "version":   "0.1",
+            "version":   "1.0",
             "procedure": "p",
             "preserves": [],
             "losses":    []

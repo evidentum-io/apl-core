@@ -188,11 +188,13 @@ pub fn evaluate_relation(
         diagnostics.push(D::APL_PAIR_RIGHT_INVALID);
     }
 
-    // STEP 3: query structural validity is already guaranteed by
-    // `RelationQuery::parse` at construction time; no re-validation here.
+    // STEP 3: query structural validity. `RelationQuery` fields are public, so
+    // the query may not come from `RelationQuery::parse`; `validate` is the
+    // single check of the structural rules.
     //
     // If either side is invalid, claim/frame may be None; return early.
     if left_invalid
+        || input.query.validate().is_err()
         || right_invalid
         || left_claim_opt.is_none()
         || right_claim_opt.is_none()
@@ -701,7 +703,7 @@ mod tests {
 
     fn frame_value_a() -> Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "benchmark-run",
             "aspect": ["accuracy"],
@@ -713,7 +715,7 @@ mod tests {
 
     fn frame_value_b() -> Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "benchmark-run",
             "aspect": ["accuracy"],
@@ -727,7 +729,7 @@ mod tests {
     fn apl_metadata(frame_hash: &str, aspects: &[&str], predicate: &str, content: Value) -> Value {
         json!({
             "apl": {
-                "version": "0.1",
+                "version": "1.0",
                 "claim": {
                     "kind": "observation",
                     "subject": { "id": "model-x" },
@@ -764,7 +766,7 @@ mod tests {
 
     fn make_claim(frame_hash: &str, aspects: &[&str], predicate: &str, content: Value) -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -787,7 +789,7 @@ mod tests {
         bridge_hash: &str,
     ) -> Claim {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -1081,6 +1083,45 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_SAME_FRAME_ASPECT_MATCH));
     }
 
+    // ---- hand-built structurally invalid query → RelationNotEvaluated -------
+
+    #[test]
+    fn structurally_invalid_hand_built_query_is_not_evaluated() {
+        let frames = InMemoryFrameResolver::new();
+        let bridges = InMemoryBridgeResolver::new();
+        let frame = fixture_frame_a();
+        let fh = frame.canonical_hash().to_string();
+
+        let mutations: [fn(&mut RelationQuery); 5] = [
+            |q| q.left_aspects.clear(),
+            |q| q.right_aspects.clear(),
+            |q| q.left_aspects = vec!["accuracy".to_owned(), "accuracy".to_owned()],
+            |q| q.predicate = String::new(),
+            |q| q.relation_type = String::new(),
+        ];
+        for mutate in mutations {
+            let mut query = base_query();
+            mutate(&mut query);
+            let input = PairwiseInput {
+                left: ReceiptInput::Prevalidated(VerifiedReceipt::new(
+                    core_valid_output(),
+                    make_claim(&fh, &["accuracy"], "score", json!(0.78)),
+                    frame.clone(),
+                )),
+                right: ReceiptInput::Prevalidated(VerifiedReceipt::new(
+                    core_valid_output(),
+                    make_claim(&fh, &["accuracy"], "score", json!(0.79)),
+                    frame.clone(),
+                )),
+                query,
+                supplied_bridges: vec![],
+            };
+            let out = evaluate_relation(input, &invalid_carrier(), &frames, &bridges, None);
+            assert_eq!(out.relation_outcome, RelationOutcome::RelationNotEvaluated);
+            assert!(!out.diagnostics.contains(&D::APL_SAME_FRAME));
+        }
+    }
+
     // ---- AC8: same frame + different aspect sets → Incomparable -------------
 
     #[test]
@@ -1089,7 +1130,7 @@ mod tests {
         let bridges = InMemoryBridgeResolver::new();
 
         let frame_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "procedure": "p",
             "aspect": ["accuracy", "pass-rate"],
@@ -1177,7 +1218,7 @@ mod tests {
 
         // Bridge declares source=X (not fh_a), so frame match fails.
         let bad_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_x },
             "target_frame": { "hash": fh_b },
             "comparison_scope": {
@@ -1230,7 +1271,7 @@ mod tests {
 
         // Bridge matches frames but scope covers "judge-score", not "accuracy".
         let bad_scope_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a },
             "target_frame": { "hash": fh_b },
             "comparison_scope": {
@@ -1282,7 +1323,7 @@ mod tests {
         let fh_b = frame_b.canonical_hash().to_string();
 
         let good_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a },
             "target_frame": { "hash": fh_b },
             "comparison_scope": {
@@ -1372,6 +1413,59 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_INVALID));
     }
 
+    // ---- AC13b: legacy bridge version "0.1" is ignored as invalid -----------------------
+
+    #[test]
+    fn ac13b_legacy_version_bridge_ignored() {
+        use crate::core::jcs::canonical_hash;
+
+        let frames = InMemoryFrameResolver::new();
+        let bridges = InMemoryBridgeResolver::new();
+        let frame_a = fixture_frame_a();
+        let frame_b = fixture_frame_b();
+        let fh_a = frame_a.canonical_hash().to_string();
+        let fh_b = frame_b.canonical_hash().to_string();
+
+        // Unsupported `version` ("0.1") → Bridge::parse fails.
+        let invalid_bridge = json!({
+            "version": "0.1",
+            "source_frame": { "hash": fh_a },
+            "target_frame": { "hash": fh_b },
+            "comparison_scope": {
+                "source_aspects": ["accuracy"],
+                "target_aspects": ["accuracy"],
+                "relation_type": "score-delta"
+            },
+            "assumptions": [],
+            "losses": []
+        });
+        let bridge_hash = canonical_hash(&invalid_bridge).to_string();
+
+        let input = PairwiseInput {
+            left: ReceiptInput::Prevalidated(VerifiedReceipt::new(
+                core_valid_output(),
+                make_claim_with_bridge_ref(
+                    &fh_a,
+                    &["accuracy"],
+                    "score",
+                    json!(0.78),
+                    &bridge_hash,
+                ),
+                frame_a,
+            )),
+            right: ReceiptInput::Prevalidated(VerifiedReceipt::new(
+                core_valid_output(),
+                make_claim(&fh_b, &["accuracy"], "score", json!(0.79)),
+                frame_b,
+            )),
+            query: base_query(),
+            supplied_bridges: vec![invalid_bridge],
+        };
+        let out = evaluate_relation(input, &invalid_carrier(), &frames, &bridges, None);
+        assert_eq!(out.relation_outcome, RelationOutcome::Incomparable);
+        assert!(out.diagnostics.contains(&D::APL_BRIDGE_INVALID));
+    }
+
     // ---- AC15: bridge direction is enforced ---------------------------------
 
     #[test]
@@ -1387,7 +1481,7 @@ mod tests {
 
         // Bridge source=B, target=A; but receipts are (left=A, right=B) → mismatch.
         let reversed_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_b },
             "target_frame": { "hash": fh_a },
             "comparison_scope": {
@@ -1441,7 +1535,7 @@ mod tests {
         // Bridge is supplied out-of-band; the claim must reference it via
         // bridge_refs for the content-addressed hash check to accept it.
         let good_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a },
             "target_frame": { "hash": fh_b },
             "comparison_scope": {
@@ -2088,7 +2182,7 @@ mod tests {
         let fh_b = frames.insert(fv_b);
 
         let bridge_value = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a.to_string() },
             "target_frame": { "hash": fh_b.to_string() },
             "comparison_scope": {
@@ -2106,7 +2200,7 @@ mod tests {
 
         // Build claims that reference the bridge via bridge_refs.
         let left_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2117,7 +2211,7 @@ mod tests {
             "bridge_refs": [{ "hash": bridge_hash.to_string() }]
         });
         let right_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2169,7 +2263,7 @@ mod tests {
 
         // A legitimate-looking bridge value.
         let real_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a.to_string() },
             "target_frame": { "hash": fh_b.to_string() },
             "comparison_scope": {
@@ -2184,7 +2278,7 @@ mod tests {
 
         // A different bridge value — different content, different canonical hash.
         let fake_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a.to_string() },
             "target_frame": { "hash": fh_b.to_string() },
             "comparison_scope": {
@@ -2202,7 +2296,7 @@ mod tests {
 
         // Claims reference the real bridge hash.
         let left_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2213,7 +2307,7 @@ mod tests {
             "bridge_refs": [{ "hash": real_hash.to_string() }]
         });
         let right_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2272,7 +2366,7 @@ mod tests {
         let fh_b = frames.insert(fv_b);
 
         let bridge_value = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a.to_string() },
             "target_frame": { "hash": fh_b.to_string() },
             "comparison_scope": {
@@ -2289,7 +2383,7 @@ mod tests {
         bridges.insert(bridge_value);
 
         let left_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2300,7 +2394,7 @@ mod tests {
             "bridge_refs": [{ "hash": bridge_hash.to_string() }]
         });
         let right_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2359,7 +2453,7 @@ mod tests {
 
         // A "phantom" bridge that isn't referenced by any bridge_ref in the claims.
         let phantom_bridge = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a.to_string() },
             "target_frame": { "hash": fh_b.to_string() },
             "comparison_scope": {
@@ -2377,7 +2471,7 @@ mod tests {
         let bridges = InMemoryBridgeResolver::new(); // resolver has nothing
 
         let left_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2388,7 +2482,7 @@ mod tests {
             "bridge_refs": [{ "hash": unrelated_hash.to_string() }]
         });
         let right_apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -2455,7 +2549,7 @@ mod tests {
         let fh_b = frames.insert(fv_b);
 
         let bridge_value = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a.to_string() },
             "target_frame": { "hash": fh_b.to_string() },
             "comparison_scope": {
@@ -2533,7 +2627,7 @@ mod tests {
         let fh_b = frames.insert(fv_b);
 
         let bridge_value = json!({
-            "version": "0.1",
+            "version": "1.0",
             "source_frame": { "hash": fh_a.to_string() },
             "target_frame": { "hash": fh_b.to_string() },
             "comparison_scope": {

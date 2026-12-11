@@ -3,7 +3,7 @@
   "description": "Claim that is core-valid but profile-invalid for AI-Eval, from apl-ai-eval-profile.md §12. The subject lacks type and artifact_digest; frame.procedure is a string (not an object with runner_id/grader_id); frame.scope is a string (not an object with benchmark_variant/dataset_split); frame.exclusions is missing required markers. Core-only would accept this (the Core kernel check passes); AI-Eval profile rejects it.",
   "source": "apl-ai-eval-profile.md §12",
   "metadata_apl": {
-    "version": "0.1",
+    "version": "1.0",
     "claim": {
       "kind": "observation",
       "subject": {
@@ -26,7 +26,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": "acme-eval-runner",
       "procedure": "benchmark-run",
       "aspect": ["accuracy"],

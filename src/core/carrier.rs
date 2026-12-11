@@ -146,7 +146,7 @@ mod carrier_tests {
             fn verify_carrier(&self, _: &[u8]) -> CarrierOutcome {
                 CarrierOutcome::Valid {
                     payload: vec![1, 2, 3],
-                    metadata: serde_json::json!({ "apl": { "version": "0.1" } }),
+                    metadata: serde_json::json!({ "apl": { "version": "1.0" } }),
                 }
             }
         }
@@ -154,7 +154,7 @@ mod carrier_tests {
         let verifier: &dyn CarrierVerifier = &WithPayload;
         let (payload, metadata) = unwrap_valid(verifier.verify_carrier(&[]));
         assert_eq!(payload, vec![1u8, 2, 3]);
-        assert_eq!(metadata, serde_json::json!({ "apl": { "version": "0.1" } }));
+        assert_eq!(metadata, serde_json::json!({ "apl": { "version": "1.0" } }));
     }
 
     /// AC3: `CarrierOutcome::Invalid` carries an optional reason.

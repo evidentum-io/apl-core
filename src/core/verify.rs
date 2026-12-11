@@ -504,7 +504,7 @@ mod tests {
 
     fn valid_frame_value() -> serde_json::Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme-eval-runner",
             "procedure": "benchmark-run",
             "aspect": ["accuracy"],
@@ -559,7 +559,7 @@ mod tests {
     #[test]
     fn ac3_step3_missing_frame_ref() {
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -584,7 +584,7 @@ mod tests {
     #[test]
     fn ac4_step5_frame_not_found() {
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -618,7 +618,7 @@ mod tests {
         frames.insert_raw(wrong_hash, v.clone());
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -640,7 +640,7 @@ mod tests {
     fn ac6_step7_frame_kernel_missing_procedure_and_instrument() {
         let mut frames = InMemoryFrameResolver::new();
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "aspect": ["accuracy"],
             "scope": "s",
@@ -650,7 +650,7 @@ mod tests {
         let frame_hash = frames.insert(v);
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -676,7 +676,7 @@ mod tests {
         let frame_hash = frames.insert(valid_frame_value());
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -703,7 +703,7 @@ mod tests {
         let frame_hash = frames.insert(valid_frame_value());
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "model:acme-gpt-7b-build-42" },
@@ -745,7 +745,7 @@ mod tests {
         let other = h(0x99);
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -770,7 +770,7 @@ mod tests {
         let frame_hash = frames.insert(valid_frame_value());
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -835,7 +835,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -860,7 +860,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -905,7 +905,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -957,7 +957,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1027,7 +1027,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1093,7 +1093,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1162,7 +1162,7 @@ mod tests {
         }
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1200,7 +1200,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1259,32 +1259,38 @@ mod tests {
 
     #[test]
     fn claim_parse_error_version_unsupported() {
-        // VersionUnsupported: version is a string but not "0.1"
-        let apl = serde_json::json!({
-            "version": "9.9",
-            "claim": minimal_claim_body(),
-            "frame_ref": { "hash": h(0x01) }
-        });
-        let carrier = stub_valid(serde_json::json!({ "apl": apl }));
-        let (out, _token) = verify_receipt(
-            &[],
-            &carrier,
-            &InMemoryFrameResolver::new(),
-            &InMemoryBridgeResolver::new(),
-            None,
-        );
-        assert_eq!(
-            out.failure_classes,
-            vec![FailureClass::ClaimStructureFailure]
-        );
-        assert!(out.diagnostics.contains(&diag::APL_VERSION_UNSUPPORTED));
+        // VersionUnsupported: version is a string but not "1.0" (including legacy "0.1").
+        for version in ["0.1", "9.9"] {
+            let apl = serde_json::json!({
+                "version": version,
+                "claim": minimal_claim_body(),
+                "frame_ref": { "hash": h(0x01) }
+            });
+            let carrier = stub_valid(serde_json::json!({ "apl": apl }));
+            let (out, _token) = verify_receipt(
+                &[],
+                &carrier,
+                &InMemoryFrameResolver::new(),
+                &InMemoryBridgeResolver::new(),
+                None,
+            );
+            assert_eq!(
+                out.failure_classes,
+                vec![FailureClass::ClaimStructureFailure],
+                "version {version}"
+            );
+            assert!(
+                out.diagnostics.contains(&diag::APL_VERSION_UNSUPPORTED),
+                "version {version}"
+            );
+        }
     }
 
     #[test]
     fn claim_parse_error_claim_missing() {
         // ClaimMissing: no "claim" key
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "frame_ref": { "hash": h(0x01) }
         });
         let carrier = stub_valid(serde_json::json!({ "apl": apl }));
@@ -1307,7 +1313,7 @@ mod tests {
         // ClaimInvalid: "claim" key is present but its value is not a JSON object.
         // Must emit APL_CLAIM_INVALID, not APL_CLAIM_MISSING.
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": "not-an-object",
             "frame_ref": { "hash": h(0x01) }
         });
@@ -1337,7 +1343,7 @@ mod tests {
     fn claim_parse_error_claim_kind_missing() {
         // ClaimKindMissing: "kind" key absent
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "subject": { "id": "x" },
                 "aspect_refs": ["accuracy"],
@@ -1364,7 +1370,7 @@ mod tests {
     fn claim_parse_error_claim_kind_unsupported() {
         // ClaimKindUnsupported: kind is not "observation"
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "attestation",
                 "subject": { "id": "x" },
@@ -1392,7 +1398,7 @@ mod tests {
     fn claim_parse_error_subject_missing() {
         // SubjectMissing: "subject" key absent
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "aspect_refs": ["accuracy"],
@@ -1419,7 +1425,7 @@ mod tests {
     fn claim_parse_error_subject_invalid_not_object() {
         // SubjectInvalid: "subject" is a scalar, not an object
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": "not-an-object",
@@ -1447,7 +1453,7 @@ mod tests {
     fn claim_parse_error_subject_missing_id_and_digest() {
         // SubjectMissingIdAndDigest: subject object has neither id nor digest
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": {},
@@ -1475,7 +1481,7 @@ mod tests {
     fn claim_parse_error_subject_id_invalid() {
         // SubjectIdInvalid: id is present but not a non-empty string
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "" },
@@ -1503,7 +1509,7 @@ mod tests {
     fn claim_parse_error_subject_digest_invalid() {
         // SubjectDigestInvalid: digest present but fails hash-string parsing
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "digest": "not-a-valid-hash" },
@@ -1531,7 +1537,7 @@ mod tests {
     fn claim_parse_error_aspect_refs_missing() {
         // AspectRefsMissing: "aspect_refs" key absent
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1558,7 +1564,7 @@ mod tests {
     fn claim_parse_error_aspect_refs_invalid_empty_array() {
         // AspectRefsInvalid: aspect_refs is an empty array
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1586,7 +1592,7 @@ mod tests {
     fn claim_parse_error_statement_missing() {
         // StatementMissing: "statement" key absent
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1613,7 +1619,7 @@ mod tests {
     fn claim_parse_error_statement_invalid_not_object() {
         // StatementInvalid: statement is not a JSON object
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1641,7 +1647,7 @@ mod tests {
     fn claim_parse_error_predicate_missing() {
         // PredicateMissing: statement object has no "predicate" key
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1669,7 +1675,7 @@ mod tests {
     fn claim_parse_error_content_missing() {
         // ContentMissing: statement has predicate but no "content" key
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1697,7 +1703,7 @@ mod tests {
     fn claim_parse_error_frame_ref_invalid() {
         // FrameRefInvalid: frame_ref present but not a valid Reference object
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": "not-a-ref-object"
         });
@@ -1717,7 +1723,7 @@ mod tests {
     fn claim_parse_error_related_frames_invalid() {
         // RelatedFramesInvalid: related_frames present but contains invalid entries
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -1746,7 +1752,7 @@ mod tests {
     fn claim_parse_error_bridge_refs_invalid() {
         // BridgeRefsInvalid: bridge_refs present but not valid Reference objects
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": h(0x01) },
             "bridge_refs": ["not-a-ref"]
@@ -1770,7 +1776,7 @@ mod tests {
     fn claim_parse_error_transformation_refs_invalid() {
         // TransformationRefsInvalid: transformation_refs present but not valid Reference objects
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": h(0x01) },
             "transformation_refs": ["not-a-ref"]
@@ -1806,7 +1812,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = insert_frame_get_hash(&mut frames, serde_json::json!(42));
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -1833,7 +1839,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -1846,32 +1852,40 @@ mod tests {
 
     #[test]
     fn frame_parse_error_frame_version_unsupported() {
-        // FrameVersionUnsupported: version is a string but not "0.1"
-        let mut frames = InMemoryFrameResolver::new();
-        let frame_hash = insert_frame_get_hash(
-            &mut frames,
-            serde_json::json!({
-                "version": "2.0",
-                "observer": "o",
-                "procedure": "p",
-                "aspect": ["accuracy"],
-                "scope": "s",
-                "invariance": ["i"],
-                "exclusions": ["e"]
-            }),
-        );
-        let apl = serde_json::json!({
-            "version": "0.1",
-            "claim": minimal_claim_body(),
-            "frame_ref": { "hash": frame_hash }
-        });
-        let carrier = stub_valid(serde_json::json!({ "apl": apl }));
-        let (out, _token) =
-            verify_receipt(&[], &carrier, &frames, &InMemoryBridgeResolver::new(), None);
-        assert_eq!(out.failure_classes, vec![FailureClass::FrameFailure]);
-        assert!(out
-            .diagnostics
-            .contains(&diag::APL_FRAME_VERSION_UNSUPPORTED));
+        // FrameVersionUnsupported: version is a string but not "1.0" (including legacy "0.1").
+        for version in ["0.1", "2.0"] {
+            let mut frames = InMemoryFrameResolver::new();
+            let frame_hash = insert_frame_get_hash(
+                &mut frames,
+                serde_json::json!({
+                    "version": version,
+                    "observer": "o",
+                    "procedure": "p",
+                    "aspect": ["accuracy"],
+                    "scope": "s",
+                    "invariance": ["i"],
+                    "exclusions": ["e"]
+                }),
+            );
+            let apl = serde_json::json!({
+                "version": "1.0",
+                "claim": minimal_claim_body(),
+                "frame_ref": { "hash": frame_hash }
+            });
+            let carrier = stub_valid(serde_json::json!({ "apl": apl }));
+            let (out, _token) =
+                verify_receipt(&[], &carrier, &frames, &InMemoryBridgeResolver::new(), None);
+            assert_eq!(
+                out.failure_classes,
+                vec![FailureClass::FrameFailure],
+                "version {version}"
+            );
+            assert!(
+                out.diagnostics
+                    .contains(&diag::APL_FRAME_VERSION_UNSUPPORTED),
+                "version {version}"
+            );
+        }
     }
 
     #[test]
@@ -1881,7 +1895,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             serde_json::json!({
-                "version": "0.1",
+                "version": "1.0",
                 "procedure": "p",
                 "aspect": ["accuracy"],
                 "scope": "s",
@@ -1890,7 +1904,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -1908,7 +1922,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             serde_json::json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": "p",
                 "aspect": [],
@@ -1918,7 +1932,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -1936,7 +1950,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             serde_json::json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": "p",
                 "aspect": ["accuracy"],
@@ -1946,7 +1960,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -1966,7 +1980,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             serde_json::json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": "p",
                 "aspect": ["accuracy"],
@@ -1976,7 +1990,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -1996,7 +2010,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             serde_json::json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": "p",
                 "aspect": ["accuracy"],
@@ -2005,7 +2019,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -2027,7 +2041,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             serde_json::json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": {},
                 "aspect": ["accuracy"],
@@ -2037,7 +2051,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -2063,7 +2077,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             serde_json::json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": "p",
                 "aspect": ["accuracy"],
@@ -2074,7 +2088,7 @@ mod tests {
             }),
         );
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -2161,7 +2175,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2228,7 +2242,7 @@ mod tests {
     fn wcf_step3_claim_parse_failure_returns_none_claim_none_frame() {
         // Trigger ClaimParseError by omitting "frame_ref".
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2277,7 +2291,7 @@ mod tests {
     fn wcf_step5_frame_not_found_returns_some_claim_none_frame() {
         // Frame resolver returns NotFound → Some(claim) returned, frame is None.
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2311,7 +2325,7 @@ mod tests {
         }
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2343,7 +2357,7 @@ mod tests {
         frames.insert_raw(wrong_hash, v);
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2370,7 +2384,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         // Frame missing both "procedure" and "instrument".
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "aspect": ["accuracy"],
             "scope": "s",
@@ -2380,7 +2394,7 @@ mod tests {
         let frame_hash = frames.insert(v);
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2407,7 +2421,7 @@ mod tests {
         let frame_hash = frames.insert(valid_frame_value());
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2449,7 +2463,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2490,7 +2504,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2531,7 +2545,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2560,7 +2574,7 @@ mod tests {
         let frame_hash = frames.insert(valid_frame_value());
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "model-xyz" },
@@ -2596,7 +2610,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2627,7 +2641,7 @@ mod tests {
         let other = h(0x55);
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2656,7 +2670,7 @@ mod tests {
         let frame_hash = frames.insert(valid_frame_value());
 
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2775,7 +2789,7 @@ mod tests {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -2830,7 +2844,7 @@ mod tests {
     #[test]
     fn wcf_claim_present_as_null_emits_apl_claim_invalid() {
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": null,
             "frame_ref": { "hash": h(0x01) }
         });
@@ -2855,7 +2869,7 @@ mod tests {
     #[test]
     fn wcf_claim_present_as_array_emits_apl_claim_invalid() {
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": ["not", "an", "object"],
             "frame_ref": { "hash": h(0x01) }
         });
@@ -2927,7 +2941,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": {},
                 "aspect": ["accuracy"],
@@ -2937,7 +2951,7 @@ mod tests {
             }),
         );
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });
@@ -2961,7 +2975,7 @@ mod tests {
         let frame_hash = insert_frame_get_hash(
             &mut frames,
             json!({
-                "version": "0.1",
+                "version": "1.0",
                 "observer": "o",
                 "procedure": "p",
                 "aspect": ["accuracy"],
@@ -2972,7 +2986,7 @@ mod tests {
             }),
         );
         let apl = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": minimal_claim_body(),
             "frame_ref": { "hash": frame_hash }
         });

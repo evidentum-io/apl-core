@@ -35,7 +35,7 @@ use crate::core::{
 ///
 /// - [`Frame::canonical_hash`] recomputation (`§9.5`)
 /// - profile-level inspection of additional fields
-/// - `extends` composition (outside v0.1 scope; placeholder)
+/// - `extends` composition (outside v1.0 scope; placeholder)
 ///
 /// # Example
 ///
@@ -44,7 +44,7 @@ use crate::core::{
 /// use apl_core::core::frame::{Frame, Observer};
 ///
 /// let v = json!({
-///     "version": "0.1",
+///     "version": "1.0",
 ///     "observer": "acme-eval-runner",
 ///     "procedure": "benchmark-run",
 ///     "aspect": ["accuracy"],
@@ -54,13 +54,13 @@ use crate::core::{
 /// });
 ///
 /// let frame = Frame::parse(&v).unwrap();
-/// assert_eq!(frame.version, "0.1");
+/// assert_eq!(frame.version, "1.0");
 /// assert!(matches!(frame.observer, Observer::String(ref s) if s == "acme-eval-runner"));
 /// assert!(frame.has_aspect("accuracy"));
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
-    /// Protocol version; always `"0.1"` in v0.1.
+    /// Protocol version; always `"1.0"` in v1.0.
     pub version: String,
     /// Who or what made the observation (`§6.2`).
     pub observer: Observer,
@@ -80,7 +80,8 @@ pub struct Frame {
     pub resolution: Option<StringOrObject>,
     /// Optional parent-frame reference for composition hints (`§6.5`).
     ///
-    /// v0.1 parses the reference but does NOT flatten inherited fields.
+    /// v1.0 parses the reference but does NOT flatten inherited fields.
+    // SEAM(none): composition (flattening of inherited fields) is not connected.
     pub extends: Option<Reference>,
     /// Original JSON value. Used for [`Frame::canonical_hash`] recomputation.
     pub raw: Value,
@@ -99,7 +100,7 @@ pub struct Frame {
 /// use apl_core::core::frame::{Frame, Observer};
 ///
 /// let v = json!({
-///     "version": "0.1",
+///     "version": "1.0",
 ///     "observer": { "id": "camera-01", "org": "reuters" },
 ///     "instrument": { "sensor": "sony-a1" },
 ///     "aspect": ["scene-light-capture"],
@@ -144,7 +145,7 @@ pub enum FrameParseError {
     /// `frame.version` key is absent.
     FrameVersionMissing,
 
-    /// `frame.version` is present but its value is not the string `"0.1"` (`§10.4`).
+    /// `frame.version` is present but its value is not the string `"1.0"` (`§10.4`).
     FrameVersionUnsupported {
         /// The actual value that was found.
         got: String,
@@ -186,7 +187,8 @@ impl std::fmt::Display for FrameParseError {
             Self::FrameVersionUnsupported { got } => {
                 write!(
                     f,
-                    "frame.version unsupported: got \"{got}\", expected \"0.1\""
+                    "frame.version unsupported: got \"{got}\", expected \"{}\"",
+                    crate::ARTIFACT_VERSION
                 )
             }
             Self::FrameObserverInvalid => {
@@ -291,7 +293,7 @@ impl Frame {
         let version_str = version_v.as_str().ok_or_else(|| FrameVersionUnsupported {
             got: "<non-string>".into(),
         })?;
-        if version_str != "0.1" {
+        if version_str != crate::ARTIFACT_VERSION {
             return Err(FrameVersionUnsupported {
                 got: version_str.to_owned(),
             });
@@ -331,6 +333,8 @@ impl Frame {
             return Err(FrameParseError::FrameScopeOrResolutionMissing);
         }
 
+        // SEAM(none): `extends` composition is parsed and kept, but inherited fields are not
+        // flattened; no specification closes this yet.
         // extends (§6.5) — optional Reference Object; null treated as absent
         let extends = match obj.get("extends") {
             None | Some(Value::Null) => None,
@@ -368,14 +372,14 @@ impl Frame {
     /// use apl_core::core::frame::Frame;
     ///
     /// let a = json!({
-    ///     "version": "0.1", "observer": "o", "procedure": "p",
+    ///     "version": "1.0", "observer": "o", "procedure": "p",
     ///     "aspect": ["a"], "scope": "s",
     ///     "invariance": ["i"], "exclusions": ["e"]
     /// });
     /// let b = json!({
     ///     "exclusions": ["e"], "invariance": ["i"],
     ///     "scope": "s", "aspect": ["a"],
-    ///     "procedure": "p", "observer": "o", "version": "0.1"
+    ///     "procedure": "p", "observer": "o", "version": "1.0"
     /// });
     /// let f_a = Frame::parse(&a).unwrap();
     /// let f_b = Frame::parse(&b).unwrap();
@@ -396,7 +400,7 @@ impl Frame {
     /// use apl_core::core::frame::Frame;
     ///
     /// let v = json!({
-    ///     "version": "0.1", "observer": "o", "procedure": "p",
+    ///     "version": "1.0", "observer": "o", "procedure": "p",
     ///     "aspect": ["accuracy", "pass-rate"], "scope": "s",
     ///     "invariance": ["i"], "exclusions": ["e"]
     /// });
@@ -470,7 +474,7 @@ mod positive_tests {
     #[test]
     fn ai_eval_example_from_spec_14_2() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme-eval-runner",
             "procedure": "benchmark-run",
             "aspect": ["accuracy"],
@@ -482,7 +486,7 @@ mod positive_tests {
             ]
         });
         let f = Frame::parse(&v).unwrap();
-        assert_eq!(f.version, "0.1");
+        assert_eq!(f.version, "1.0");
         assert!(matches!(f.observer, Observer::String(ref s) if s == "acme-eval-runner"));
         assert_eq!(f.aspect, vec!["accuracy".to_owned()]);
         assert!(f.procedure.is_some());
@@ -494,7 +498,7 @@ mod positive_tests {
     #[test]
     fn photojournalism_raw_sensor_from_kernel_stress_1_1() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": {
                 "id": "reuters-camera-17",
                 "organization": "reuters"
@@ -525,7 +529,7 @@ mod positive_tests {
     #[test]
     fn scientific_measurement_spectrometer_from_kernel_stress_2_1() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": {
                 "lab": "acme-water-lab",
                 "operator_role": "batch-runner"
@@ -557,7 +561,7 @@ mod positive_tests {
     #[test]
     fn canonical_hash_is_deterministic() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "procedure": "p",
             "aspect": ["a"],
@@ -572,14 +576,14 @@ mod positive_tests {
     #[test]
     fn canonical_hash_is_key_order_independent() {
         let a = json!({
-            "version": "0.1", "observer": "o", "procedure": "p",
+            "version": "1.0", "observer": "o", "procedure": "p",
             "aspect": ["a"], "scope": "s",
             "invariance": ["i"], "exclusions": ["e"]
         });
         let b = json!({
             "exclusions": ["e"], "invariance": ["i"],
             "scope": "s", "aspect": ["a"],
-            "procedure": "p", "observer": "o", "version": "0.1"
+            "procedure": "p", "observer": "o", "version": "1.0"
         });
         let f_a = Frame::parse(&a).unwrap();
         let f_b = Frame::parse(&b).unwrap();
@@ -589,7 +593,7 @@ mod positive_tests {
     #[test]
     fn has_aspect_returns_true_for_contained() {
         let v = json!({
-            "version": "0.1", "observer": "o", "procedure": "p",
+            "version": "1.0", "observer": "o", "procedure": "p",
             "aspect": ["accuracy", "pass-rate"], "scope": "s",
             "invariance": ["i"], "exclusions": ["e"]
         });
@@ -602,7 +606,7 @@ mod positive_tests {
     #[test]
     fn extends_reference_accepted() {
         let v = json!({
-            "version": "0.1", "observer": "o", "procedure": "p",
+            "version": "1.0", "observer": "o", "procedure": "p",
             "aspect": ["a"], "scope": "s",
             "invariance": ["i"], "exclusions": ["e"],
             "extends": { "hash": format!("sha256:{}", "0".repeat(64)) }
@@ -614,7 +618,7 @@ mod positive_tests {
     #[test]
     fn only_procedure_with_scope_accepted() {
         let v = json!({
-            "version": "0.1", "observer": "o",
+            "version": "1.0", "observer": "o",
             "procedure": "p",
             "aspect": ["a"], "scope": "s",
             "invariance": ["i"], "exclusions": ["e"]
@@ -625,7 +629,7 @@ mod positive_tests {
     #[test]
     fn only_instrument_with_resolution_accepted() {
         let v = json!({
-            "version": "0.1", "observer": "o",
+            "version": "1.0", "observer": "o",
             "instrument": "i",
             "aspect": ["a"], "resolution": "r",
             "invariance": ["inv"], "exclusions": ["ex"]
@@ -636,7 +640,7 @@ mod positive_tests {
     #[test]
     fn both_procedure_and_instrument_both_scope_and_resolution_accepted() {
         let v = json!({
-            "version": "0.1", "observer": "o",
+            "version": "1.0", "observer": "o",
             "procedure": "p", "instrument": "i",
             "aspect": ["a"],
             "scope": "s", "resolution": "r",
@@ -653,7 +657,7 @@ mod negative_tests {
 
     fn base() -> serde_json::Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "procedure": "p",
             "aspect": ["a"],
@@ -827,13 +831,13 @@ mod hash_tests {
     #[test]
     fn two_different_frames_have_different_hashes() {
         let a = Frame::parse(&json!({
-            "version": "0.1", "observer": "a", "procedure": "p",
+            "version": "1.0", "observer": "a", "procedure": "p",
             "aspect": ["x"], "scope": "s",
             "invariance": ["i"], "exclusions": ["e"]
         }))
         .unwrap();
         let b = Frame::parse(&json!({
-            "version": "0.1", "observer": "b", "procedure": "p",
+            "version": "1.0", "observer": "b", "procedure": "p",
             "aspect": ["x"], "scope": "s",
             "invariance": ["i"], "exclusions": ["e"]
         }))

@@ -18,8 +18,8 @@ fn prelude_exports_exist() {
 #[test]
 fn version_constants() {
     assert!(!apl_core::VERSION.is_empty());
-    assert_eq!(apl_core::PROTOCOL_VERSION, "0.1");
-    assert_eq!(apl_core::ARTIFACT_VERSION, "0.1");
+    assert_eq!(apl_core::PROTOCOL_VERSION, "1.0");
+    assert_eq!(apl_core::ARTIFACT_VERSION, "1.0");
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn trait_objects_compile() {
 fn in_memory_resolvers_are_usable() {
     let mut frames = InMemoryFrameResolver::new();
     let h = frames.insert(serde_json::json!({
-        "version": "0.1",
+        "version": "1.0",
         "observer": "o",
         "procedure": "p",
         "aspect": ["a"],
@@ -111,4 +111,73 @@ fn no_ed25519_or_io_types_in_apl_core() {
     // Actual absence is enforced by the explicit re-export list in lib.rs
     // (no wildcard re-exports from atl-core or any I/O crate).
     let _ = (); // placeholder — the compile-time guarantee is the test
+}
+
+#[test]
+fn artifact_version_one_zero_accepted_and_legacy_zero_one_rejected() {
+    use apl_core::{BridgeParseError, ClaimParseError, FrameParseError, TransformationParseError};
+    use serde_json::json;
+
+    let h = format!("sha256:{}", "a".repeat(64));
+    let claim = |v: &str| {
+        json!({
+            "version": v,
+            "frame_ref": { "hash": h },
+            "claim": {
+                "kind": "observation",
+                "subject": { "id": "s" },
+                "aspect_refs": ["a"],
+                "statement": { "predicate": "p", "content": 1 }
+            }
+        })
+    };
+    let frame = |v: &str| {
+        json!({
+            "version": v, "observer": "o", "procedure": "p", "aspect": ["a"],
+            "scope": "s", "invariance": ["i"], "exclusions": ["e"]
+        })
+    };
+    let bridge = |v: &str| {
+        json!({
+            "version": v,
+            "source_frame": { "hash": h },
+            "target_frame": { "hash": format!("sha256:{}", "b".repeat(64)) },
+            "comparison_scope": {
+                "source_aspects": ["a"], "target_aspects": ["a"], "relation_type": "r"
+            },
+            "assumptions": ["x"],
+            "losses": ["y"]
+        })
+    };
+    let transformation =
+        |v: &str| json!({ "version": v, "procedure": "p", "preserves": ["a"], "losses": ["b"] });
+
+    assert!(Claim::parse(&claim("1.0")).is_ok());
+    assert!(Frame::parse(&frame("1.0")).is_ok());
+    assert!(Bridge::parse(&bridge("1.0")).is_ok());
+    assert!(Transformation::parse(&transformation("1.0")).is_ok());
+
+    assert!(matches!(
+        Claim::parse(&claim("0.1")),
+        Err(ClaimParseError::VersionUnsupported { .. })
+    ));
+    assert!(matches!(
+        Frame::parse(&frame("0.1")),
+        Err(FrameParseError::FrameVersionUnsupported { .. })
+    ));
+    assert!(matches!(
+        Bridge::parse(&bridge("0.1")),
+        Err(BridgeParseError::VersionUnsupported { .. })
+    ));
+    assert!(matches!(
+        Transformation::parse(&transformation("0.1")),
+        Err(TransformationParseError::VersionUnsupported { .. })
+    ));
+
+    let mut no_version = claim("1.0");
+    no_version.as_object_mut().unwrap().remove("version");
+    assert!(matches!(
+        Claim::parse(&no_version),
+        Err(ClaimParseError::VersionMissing)
+    ));
 }
