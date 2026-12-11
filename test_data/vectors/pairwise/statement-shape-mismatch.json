@@ -4,7 +4,7 @@
   "source": "fabricated — one content has key 'unit', other does not",
   "left": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -27,7 +27,7 @@
   },
   "right": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -49,7 +49,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": "acme-eval-runner",
       "procedure": "benchmark-run",
       "aspect": ["accuracy"],

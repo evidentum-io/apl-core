@@ -19,7 +19,7 @@ checksum = "7f202df86484c868dbad7eaa557ef785d5c66295e41b460ef922eca0723b842c"
 
 [[package]]
 name = "apl-ai-eval"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "apl-core",
  "hex",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "apl-core"
-version = "0.19.1"
+version = "0.20.0"
 dependencies = [
  "atl-core",
  "hex",
@@ -51,7 +51,9 @@ checksum = "7c02d123df017efcdfbd739ef81735b36c5ba83ec3c59c80a9d7ecc718f92e50"
 
 [[package]]
 name = "atl-core"
-version = "0.23.1"
+version = "0.23.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b0e0c4203a8a4990b12790335a871fc2717ad0ab5e11a33cb68155a5ff804957"
 dependencies = [
  "base64",
  "bcder",

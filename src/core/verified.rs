@@ -94,7 +94,7 @@ mod tests {
     fn make_claim() -> Claim {
         let h = format!("sha256:{}", "1".repeat(64));
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "m" },
@@ -108,7 +108,7 @@ mod tests {
 
     fn make_frame() -> Frame {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "o",
             "procedure": "p",
             "aspect": ["accuracy"],

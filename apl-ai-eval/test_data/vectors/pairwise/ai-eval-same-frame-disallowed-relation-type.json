@@ -4,7 +4,7 @@
   "source": "fabricated — two AI-Eval receipts sharing one frame; query.relation_type = 'score-ratio' under AI-Eval profile",
   "left": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -33,7 +33,7 @@
   },
   "right": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -62,7 +62,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": {
         "id": "acme-eval-lab"
       },

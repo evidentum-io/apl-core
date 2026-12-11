@@ -4,7 +4,7 @@
   "source": "apl-adversarial-demo.md",
   "left": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -27,7 +27,7 @@
   },
   "right": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -50,7 +50,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": "acme-eval-runner",
       "procedure": "benchmark-run/lm-eval-harness@0.4.2",
       "aspect": ["accuracy"],
@@ -62,7 +62,7 @@
       ]
     },
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": "acme-eval-runner",
       "procedure": "benchmark-run/custom-runner@2.1+llm-judge-v3",
       "aspect": ["accuracy"],

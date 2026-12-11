@@ -4,7 +4,7 @@
   "source": "apl-ai-eval-profile.md §7.4 — runner-equivalence bridge",
   "left": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -36,7 +36,7 @@
   },
   "right": {
     "metadata_apl": {
-      "version": "0.1",
+      "version": "1.0",
       "claim": {
         "kind": "observation",
         "subject": {
@@ -65,7 +65,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": {
         "id": "acme-eval-lab"
       },
@@ -89,7 +89,7 @@
       ]
     },
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": {
         "id": "acme-eval-lab"
       },
@@ -116,7 +116,7 @@
   "bridges": [],
   "supplied_bridges": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "bridge_kind": "runner-equivalence",
       "source_frame": {
         "hash": "<FRAME_HASH:0>"

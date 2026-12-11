@@ -30,7 +30,7 @@ use crate::core::hash::{parse_hash_string, Hash, Reference};
 /// linkage, relation evaluation) are performed here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claim {
-    /// APL Core version string; for v0.1 always `"0.1"` (`§5.3`).
+    /// APL Core version string; for v1.0 always `"1.0"` (`§5.3`).
     pub version: String,
     /// Required inner claim object.
     pub claim: ClaimInner,
@@ -45,7 +45,7 @@ pub struct Claim {
 /// The inner `claim` object (`apl-spec.md §5.2`, `§5.5`–`§5.9`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaimInner {
-    /// Claim kind.  v0.1 admits only [`ClaimKind::Observation`] (`§5.5`).
+    /// Claim kind.  v1.0 admits only [`ClaimKind::Observation`] (`§5.5`).
     pub kind: ClaimKind,
     /// Claim subject (`§5.6`).
     pub subject: Subject,
@@ -60,12 +60,12 @@ pub struct ClaimInner {
 
 /// Claim kind discriminant.
 ///
-/// APL v0.1 defines only `observation` (`apl-spec.md §5.5`).  A second
+/// APL v1.0 defines only `observation` (`apl-spec.md §5.5`).  A second
 /// variant would require a protocol-level change; the enum makes such a change
 /// visible at the call sites.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaimKind {
-    /// The sole kind admitted by v0.1.
+    /// The sole kind admitted by v1.0.
     Observation,
 }
 
@@ -229,7 +229,7 @@ impl Claim {
     ///
     /// let h = format!("sha256:{}", "1".repeat(64));
     /// let v = json!({
-    ///     "version": "0.1",
+    ///     "version": "1.0",
     ///     "claim": {
     ///         "kind": "observation",
     ///         "subject": { "id": "model:acme-gpt-7b-build-42" },
@@ -258,7 +258,7 @@ impl Claim {
         // version (§5.3)
         let version_v = obj.get("version").ok_or(VersionMissing)?;
         let version_str = version_v.as_str().ok_or(VersionInvalid)?;
-        if version_str != "0.1" {
+        if version_str != crate::ARTIFACT_VERSION {
             return Err(VersionUnsupported {
                 got: version_str.to_owned(),
             });
@@ -306,7 +306,7 @@ impl Claim {
     /// let other_hash = format!("sha256:{}", "2".repeat(64));
     ///
     /// let base = json!({
-    ///     "version": "0.1",
+    ///     "version": "1.0",
     ///     "claim": {
     ///         "kind": "observation",
     ///         "subject": { "id": "x" },
@@ -525,7 +525,7 @@ mod positive_tests {
 
     fn minimal_claim() -> Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "model:acme-gpt-7b-build-42" },
@@ -543,7 +543,7 @@ mod positive_tests {
     fn minimal_example_from_spec() {
         let v = minimal_claim();
         let c = Claim::parse(&v).unwrap();
-        assert_eq!(c.version, "0.1");
+        assert_eq!(c.version, "1.0");
         assert!(matches!(c.claim.kind, ClaimKind::Observation));
         assert_eq!(c.claim.aspect_refs, vec!["accuracy".to_owned()]);
         assert_eq!(c.claim.statement.predicate, "score");
@@ -619,7 +619,7 @@ mod negative_tests {
 
     fn base() -> Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "x" },
@@ -894,7 +894,7 @@ mod spec_examples {
     #[test]
     fn ai_eval_example_from_spec_14_2() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "model:acme-gpt-7b-build-42" },
@@ -923,7 +923,7 @@ mod spec_examples {
     #[test]
     fn photojournalism_example_from_spec_14_3() {
         let v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "claim": {
                 "kind": "observation",
                 "subject": { "id": "asset:photo-2026-04-18-001" },

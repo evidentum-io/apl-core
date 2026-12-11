@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 /// A validated SHA-256 hash value (32 bytes).
 ///
-/// Per `apl-spec.md §4.1`, APL Core v0.1 uses SHA-256 exclusively. Instances of
+/// Per `apl-spec.md §4.1`, APL Core v1.0 uses SHA-256 exclusively. Instances of
 /// `Hash` guarantee that the underlying byte sequence was produced from a
 /// syntactically valid `sha256:<lowercase-hex>` string (or from a direct
 /// canonical-hash computation over JCS bytes in JCS-1).

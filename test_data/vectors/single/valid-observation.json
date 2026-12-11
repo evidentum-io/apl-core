@@ -3,7 +3,7 @@
   "description": "Canonical AI-Eval observation from apl-spec.md §14.2 — a minimal core-valid receipt with a single accuracy aspect, score predicate, and a properly formed frame.",
   "source": "apl-spec.md §14.2",
   "metadata_apl": {
-    "version": "0.1",
+    "version": "1.0",
     "claim": {
       "kind": "observation",
       "subject": {
@@ -26,7 +26,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": "acme-eval-runner",
       "procedure": "benchmark-run",
       "aspect": ["accuracy"],

@@ -3,7 +3,7 @@
   "description": "Receipt where claim.aspect_refs contains 'robustness' but the frame.aspect only lists 'accuracy'. The aspect ref is not in the resolved frame — apl-spec.md §10.5 semantic linkage failure.",
   "source": "fabricated — aspect_ref not in frame.aspect",
   "metadata_apl": {
-    "version": "0.1",
+    "version": "1.0",
     "claim": {
       "kind": "observation",
       "subject": {
@@ -25,7 +25,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": "acme-eval-runner",
       "procedure": "benchmark-run",
       "aspect": ["accuracy"],

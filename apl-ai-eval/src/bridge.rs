@@ -230,7 +230,7 @@ mod bridge_tests {
     /// MMLU/dev accuracy frame with runner_id = "lm-eval-harness@0.4.2".
     fn frame_mmlu_runner_a() -> serde_json::Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -267,7 +267,7 @@ mod bridge_tests {
         tgt: &apl_core::core::hash::Hash,
     ) -> serde_json::Value {
         json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src.to_string() },
             "target_frame": { "hash": tgt.to_string() },
@@ -439,7 +439,7 @@ mod bridge_tests {
         // target_aspects=["judge-score"] to pass the query/bridge checks and
         // reach step 8(c) where aspect family is checked.
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -591,7 +591,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "grader-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -623,7 +623,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "repeatability",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -655,7 +655,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "repeatability",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -697,7 +697,7 @@ mod bridge_tests {
         // Build a bridge that references tgt_f hash as source_frame hash.
         // The actual source_frame passed is src_f, so the check at step 1 fires.
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": tgt_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -730,7 +730,7 @@ mod bridge_tests {
         // Build a bridge that references src_f hash as target_frame hash.
         // The actual target_frame passed is tgt_f, so the check at step 1 fires.
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": src_f.canonical_hash().to_string() },
@@ -761,7 +761,7 @@ mod bridge_tests {
         // A Core-valid frame that has exclusions but lacks the specific AI-Eval
         // required markers, causing check_ai_eval_frame_conformance to return Err.
         let non_conformant_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -780,7 +780,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -811,7 +811,7 @@ mod bridge_tests {
         let src_f = Frame::parse(&frame_mmlu_runner_a()).expect("valid source frame");
         // Target frame has exclusions but lacks the specific AI-Eval required markers.
         let non_conformant_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "custom-runner@2.1",
@@ -829,7 +829,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&non_conformant_v).expect("core-valid frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -863,7 +863,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -905,7 +905,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&frame_mmlu_runner_b()).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -948,7 +948,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&tgt_v).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "grader-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -992,7 +992,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&tgt_v).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "grader-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -1028,7 +1028,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&tgt_v).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "repeatability",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -1065,7 +1065,7 @@ mod bridge_tests {
         // Build a frame with scope as a plain string to exercise the
         // StringOrObject::String arm in frame_scope_as_value.
         let v = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "benchmark-run",
             "aspect": ["accuracy"],
@@ -1086,7 +1086,7 @@ mod bridge_tests {
         // Build a frame with resolution (no scope) to exercise the None arm.
         // apl-core allows scope=None when resolution is present.
         let v = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "benchmark-run",
             "aspect": ["accuracy"],
@@ -1104,7 +1104,7 @@ mod bridge_tests {
         // Build a frame with procedure as a plain string to exercise the
         // StringOrObject::String arm in frame_procedure_as_value.
         let v = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "procedure": "benchmark-run",
             "aspect": ["accuracy"],
@@ -1124,7 +1124,7 @@ mod bridge_tests {
     fn frame_procedure_as_value_none_arm() {
         // Build a frame with instrument (no procedure) to exercise the None arm.
         let v = serde_json::json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": "acme",
             "instrument": { "name": "some-tool" },
             "aspect": ["accuracy"],
@@ -1153,7 +1153,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&tgt_v).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "grader-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },
@@ -1187,7 +1187,7 @@ mod bridge_tests {
         });
 
         let src_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "lm-eval-harness@0.4.2",
@@ -1203,7 +1203,7 @@ mod bridge_tests {
             ]
         });
         let tgt_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
             "procedure": {
                 "runner_id": "custom-runner@2.1",
@@ -1223,7 +1223,7 @@ mod bridge_tests {
         let tgt_f = Frame::parse(&tgt_v).expect("valid target frame");
 
         let bridge_v = json!({
-            "version": "0.1",
+            "version": "1.0",
             "bridge_kind": "runner-equivalence",
             "source_frame": { "hash": src_f.canonical_hash().to_string() },
             "target_frame": { "hash": tgt_f.canonical_hash().to_string() },

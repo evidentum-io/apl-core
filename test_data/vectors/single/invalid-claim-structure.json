@@ -3,7 +3,7 @@
   "description": "Receipt where claim.statement.predicate is absent — violates structural typing rule at apl-spec.md §5.7. Core verifier must return apl-invalid + claim-structure-failure.",
   "source": "fabricated — missing claim.statement.predicate",
   "metadata_apl": {
-    "version": "0.1",
+    "version": "1.0",
     "claim": {
       "kind": "observation",
       "subject": {
@@ -24,7 +24,7 @@
   },
   "frames": [
     {
-      "version": "0.1",
+      "version": "1.0",
       "observer": "acme-eval-runner",
       "procedure": "benchmark-run",
       "aspect": ["accuracy"],

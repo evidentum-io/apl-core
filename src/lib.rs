@@ -1,6 +1,6 @@
 //! # apl-core
 //!
-//! Pure verification library for the APL Protocol v0.1 (Anchored Parallax Log),
+//! Pure verification library for the APL Protocol v1.0 (Anchored Parallax Log),
 //! reference profile `APL-on-ATL`.
 //!
 //! apl-core provides:
@@ -86,7 +86,7 @@
 //!
 //! let mut frames = InMemoryFrameResolver::new();
 //! let h = frames.insert(serde_json::json!({
-//!     "version": "0.1",
+//!     "version": "1.0",
 //!     "observer": "o",
 //!     "procedure": "p",
 //!     "aspect": ["a"],
@@ -174,8 +174,11 @@ pub use profile::trait_def::{BridgeCheckResult, Profile, ProfileCheckResult, Pro
 /// Crate version, taken from `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// APL Protocol version implemented by this crate.
-pub const PROTOCOL_VERSION: &str = "0.1";
-
 /// APL claim / frame / bridge / transformation artifact version string.
-pub const ARTIFACT_VERSION: &str = "0.1";
+///
+/// The single definition of the accepted and emitted artifact version.
+pub const ARTIFACT_VERSION: &str = "1.0";
+
+/// APL Protocol version implemented by this crate (same value as
+/// [`ARTIFACT_VERSION`]).
+pub const PROTOCOL_VERSION: &str = ARTIFACT_VERSION;

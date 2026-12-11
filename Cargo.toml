@@ -3,11 +3,11 @@ members = ["apl-ai-eval"]
 
 [package]
 name = "apl-core"
-version = "0.19.1"
+version = "0.20.0"
 edition = "2021"
-rust-version = "1.75.0"
+rust-version = "1.92.0"
 license = "Apache-2.0"
-description = "Pure verification library for APL Protocol v0.1 (Anchored Parallax Log) — reference APL-on-ATL profile"
+description = "Pure verification library for APL Protocol v1.0 (Anchored Parallax Log) — reference APL-on-ATL profile"
 repository = "https://github.com/evidentum-io/apl-core"
 keywords = ["apl", "frame-bound-observation", "verification", "content-addressed"]
 categories = ["cryptography", "data-structures"]
@@ -17,7 +17,7 @@ categories = ["cryptography", "data-structures"]
 # apl-core uses atl-core for:
 #   - `atl_core::jcs::canonicalize` / `canonicalize_and_hash`
 #   - reference carrier model only; the actual CarrierVerifier impl lives in apl-cli.
-atl-core = { path = "../../../evidentum.io/atl-core", version = "0.23" }
+atl-core = "0.23"
 
 # JSON and serialization.
 serde = { version = "1", features = ["derive"] }
