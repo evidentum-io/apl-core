@@ -1,19 +1,23 @@
-//! # apl-core
+//! # apl-protocol-core
 //!
 //! Pure verification library for the APL Protocol v1.0 (Anchored Parallax Log),
 //! reference profile `APL-on-ATL`.
 //!
-//! apl-core provides:
+//! The normative text of the protocol is published at
+//! <https://apl-protocol.org/protocol> and <https://apl-protocol.org/data-structures>;
+//! the documentation of this crate describes the behavior of this implementation.
+//!
+//! apl-protocol-core provides:
 //!
 //! - **Structural validation** of APL claims, frames, bridges, transformations
-//! - **Single-receipt verification** per `apl-spec.md §11`
-//! - **Pairwise relation evaluation** per `apl-relation-spec.md §7`
+//! - **Single-receipt verification**
+//! - **Pairwise relation evaluation**
 //! - **Canonical equality** helpers over JCS (via `atl-core`)
 //! - **Pluggable vertical profiles** via the [`profile::trait_def::Profile`] trait
 //! - **Trait-based dependency injection** for carrier verification and artifact
 //!   resolution
 //!
-//! apl-core contains NO I/O and NO carrier cryptography. The [`CarrierVerifier`]
+//! apl-protocol-core contains NO I/O and NO carrier cryptography. The [`CarrierVerifier`]
 //! trait is the sole integration point with the carrier layer (typically
 //! `atl-core`, wired through `apl-cli`).
 //!
@@ -27,7 +31,7 @@
 //! ## Quick Start: Verify a Single Receipt
 //!
 //! ```rust,ignore
-//! use apl_core::prelude::*;
+//! use apl_protocol_core::prelude::*;
 //!
 //! let receipt_bytes: &[u8] = /* opaque carrier bytes */;
 //! let carrier: &dyn CarrierVerifier = /* provided by apl-cli */;
@@ -59,7 +63,7 @@
 //! ## Quick Start: Pairwise Relation
 //!
 //! ```rust,ignore
-//! use apl_core::prelude::*;
+//! use apl_protocol_core::prelude::*;
 //!
 //! let input = PairwiseInput {
 //!     left:  ReceiptInput::Bytes(left_bytes),
@@ -78,18 +82,18 @@
 //! ## Architecture
 //!
 //! ```text
-//! apl-core (this)    Pure APL verification; no I/O, no carrier crypto.
+//! apl-protocol-core (this)    Pure APL verification; no I/O, no carrier crypto.
 //!      ^
 //!      |
 //! apl-cli            Wires `atl-core` into CarrierVerifier;
 //!                    provides filesystem/network resolvers.
-//!                    Separate crate, next cycle.
+//!                    Separate crate.
 //! ```
 //!
 //! ## In-memory resolver doc-test
 //!
 //! ```
-//! use apl_core::prelude::*;
+//! use apl_protocol_core::prelude::*;
 //!
 //! let mut frames = InMemoryFrameResolver::new();
 //! let h = frames.insert(serde_json::json!({
@@ -122,7 +126,7 @@ pub mod profile;
 // Error types, failure classes, diagnostics
 // ============================================================================
 
-/// Diagnostic status codes per `apl-spec.md §12.3`.
+/// Diagnostic status codes.
 pub mod diagnostics;
 
 mod error;
@@ -189,3 +193,8 @@ pub const ARTIFACT_VERSION: &str = "1.0";
 /// APL Protocol version implemented by this crate (same value as
 /// [`ARTIFACT_VERSION`]).
 pub const PROTOCOL_VERSION: &str = ARTIFACT_VERSION;
+
+/// Compiles and runs the README snippets as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

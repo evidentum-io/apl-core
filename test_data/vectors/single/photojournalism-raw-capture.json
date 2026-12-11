@@ -1,7 +1,7 @@
 {
   "name": "photojournalism-raw-capture",
-  "description": "Secondary-domain vector from apl-kernel-stress-test.md §1.1 — a raw sensor capture observation. Demonstrates that the core frame kernel (observer + instrument + aspect + resolution + invariance + exclusions) works outside the AI-Eval domain.",
-  "source": "apl-kernel-stress-test.md §1.1",
+  "description": "Secondary-domain vector — a raw sensor capture observation. Demonstrates that the core frame kernel (observer + instrument + aspect + resolution + invariance + exclusions) works outside the AI-Eval domain.",
+  "source": "fabricated — secondary-domain vector",
   "metadata_apl": {
     "version": "1.0",
     "claim": {

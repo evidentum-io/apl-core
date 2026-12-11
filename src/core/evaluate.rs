@@ -1,4 +1,4 @@
-//! Pairwise relation evaluation — 19-step algorithm per `apl-relation-spec.md §7`.
+//! Pairwise relation evaluation.
 //!
 //! # Overview
 //!
@@ -6,11 +6,11 @@
 //! a [`RelationQuery`], and optional bridge candidates. It produces a
 //! [`PairwiseOutput`] containing:
 //!
-//! - Per-side core outcomes (from CORE-VERIFY-1 or from the caller).
+//! - Per-side core outcomes (from `verify_receipt` or from the caller).
 //! - A [`RelationOutcome`] classifying the pair.
-//! - Ordered diagnostics from `apl-relation-spec.md §9`.
+//! - Ordered diagnostics.
 //!
-//! # Fail-Closed Profile Gate (`§6.4`)
+//! # Fail-Closed Profile Gate
 //!
 //! When a [`Profile`] is active, [`Profile::check_pairwise_relation`] fires
 //! AFTER Core preconditions and statement structural compatibility pass, and
@@ -42,7 +42,7 @@ use crate::profile::trait_def::Profile;
 
 /// Input for one side of the pairwise relation evaluation.
 ///
-/// Either raw carrier bytes (CORE-VERIFY-1 is run internally) or an opaque
+/// Either raw carrier bytes (`verify_receipt` is run internally) or an opaque
 /// [`VerifiedReceipt`] token obtained from a prior `verify_receipt` call.
 ///
 /// # Fail-Closed API Boundary
@@ -61,7 +61,7 @@ use crate::profile::trait_def::Profile;
 // reference; the size difference is acceptable for the security benefit.
 #[allow(clippy::large_enum_variant)]
 pub enum ReceiptInput<'a> {
-    /// Unverified raw bytes. [`evaluate_relation`] will run CORE-VERIFY-1.
+    /// Unverified raw bytes. [`evaluate_relation`] will run `verify_receipt`.
     Bytes(&'a [u8]),
     /// Opaque token produced by a prior `verify_receipt` call that returned
     /// `core_outcome == AplValid`. Cannot be constructed directly by external
@@ -82,12 +82,12 @@ pub struct PairwiseInput<'a> {
     ///
     /// Each supplied value whose canonical hash matches one of the
     /// `bridge_refs` entries from either claim is added to the candidate set
-    /// and then subject to normal structural / frame / scope / profile checks
-    /// in STEP 17 (structurally invalid candidates are ignored without a
-    /// diagnostic in that step). Supplied values whose canonical hash does
-    /// NOT match any `bridge_refs` entry are silently ignored without a
-    /// diagnostic — callers may supply a superset and the evaluator picks
-    /// only what was requested.
+    /// and then subject to the structural / frame / scope / profile checks.
+    /// A candidate that fails `Bridge::parse` is rejected with the
+    /// `apl-bridge-invalid` diagnostic and skipped. Supplied values whose
+    /// canonical hash does NOT match any `bridge_refs` entry are never
+    /// candidates: they are silently ignored without a diagnostic — callers
+    /// may supply a superset and the evaluator picks only what was requested.
     pub supplied_bridges: Vec<Value>,
 }
 
@@ -95,7 +95,7 @@ pub struct PairwiseInput<'a> {
 // Internal types
 // ---------------------------------------------------------------------------
 
-/// Result of statement structural compatibility check (`§3.2`).
+/// Result of statement structural compatibility check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StructuralCompat {
     Compatible,
@@ -119,8 +119,6 @@ enum TypeTag {
 
 /// Evaluate the relation between two APL receipts under a `relation_query`.
 ///
-/// Implements the 19-step algorithm of `apl-relation-spec.md §7`.
-///
 /// # Arguments
 ///
 /// * `input` — two receipts + query + supplied bridges.
@@ -132,15 +130,15 @@ enum TypeTag {
 ///
 /// # Returns
 ///
-/// A [`PairwiseOutput`] with the canonical relation outcome per `§7.8` and
-/// diagnostics from `§9`.
+/// A [`PairwiseOutput`] with the canonical relation outcome and
+/// the ordered diagnostics.
 ///
 /// # Examples
 ///
 /// ```rust,ignore
-/// use apl_core::core::evaluate::{evaluate_relation, PairwiseInput, ReceiptInput};
-/// use apl_core::core::relation::RelationQuery;
-/// use apl_core::core::resolver::{InMemoryBridgeResolver, InMemoryFrameResolver};
+/// use apl_protocol_core::core::evaluate::{evaluate_relation, PairwiseInput, ReceiptInput};
+/// use apl_protocol_core::core::relation::RelationQuery;
+/// use apl_protocol_core::core::resolver::{InMemoryBridgeResolver, InMemoryFrameResolver};
 /// use serde_json::json;
 ///
 /// let frames = InMemoryFrameResolver::new();
@@ -172,7 +170,7 @@ pub fn evaluate_relation(
 ) -> PairwiseOutput {
     let mut diagnostics: Vec<DiagnosticCode> = Vec::new();
 
-    // STEPS 1-2: core validation of both sides.
+    // Core validation of both sides.
     let (left_out, left_claim_opt, left_frame_opt) =
         resolve_side(input.left, carrier, frames, bridges, profile);
     let (right_out, right_claim_opt, right_frame_opt) =
@@ -188,7 +186,7 @@ pub fn evaluate_relation(
         diagnostics.push(D::APL_PAIR_RIGHT_INVALID);
     }
 
-    // STEP 3: query structural validity. `RelationQuery` fields are public, so
+    // Query structural validity. `RelationQuery` fields are public, so
     // the query may not come from `RelationQuery::parse`; `validate` is the
     // single check of the structural rules.
     //
@@ -223,7 +221,7 @@ pub fn evaluate_relation(
     let left_frame = left_frame_opt.unwrap_or_else(|| unreachable!());
     let right_frame = right_frame_opt.unwrap_or_else(|| unreachable!());
 
-    // STEPS 4-5: aspect subset check.
+    // Aspect subset check.
     let left_aspect_set: HashSet<&str> =
         left.claim.aspect_refs.iter().map(String::as_str).collect();
     let right_aspect_set: HashSet<&str> =
@@ -252,7 +250,7 @@ pub fn evaluate_relation(
         precondition_failed = true;
     }
 
-    // STEPS 6-7: predicate match.
+    // Predicate match.
     if input.query.predicate != left.claim.statement.predicate
         || input.query.predicate != right.claim.statement.predicate
     {
@@ -260,7 +258,7 @@ pub fn evaluate_relation(
         precondition_failed = true;
     }
 
-    // STEP 8: return early if any precondition failed.
+    // Return early if any precondition failed.
     if precondition_failed {
         return PairwiseOutput {
             left: SideCore {
@@ -276,7 +274,7 @@ pub fn evaluate_relation(
         };
     }
 
-    // STEPS 9-10: statement structural compatibility.
+    // Statement structural compatibility.
     match structural_compat(&left.claim.statement, &right.claim.statement) {
         StructuralCompat::Compatible => {}
         StructuralCompat::TopLevelTypeMismatch => {
@@ -311,7 +309,7 @@ pub fn evaluate_relation(
         }
     }
 
-    // STEP 10a: per-side profile re-check.
+    // Per-side profile re-check.
     //
     // Re-run the single-receipt profile hooks on each side's claim and frame.
     // This is necessary because a `VerifiedReceipt` may have been produced
@@ -319,7 +317,7 @@ pub fn evaluate_relation(
     // `evaluate_relation` with an active profile. The per-side hooks must
     // gate regardless of how the side reached this point.
     //
-    // Order: check_claim → check_frame → cross_check (same as CORE-VERIFY-1).
+    // Order: check_claim → check_frame → cross_check (same as `verify_receipt`).
     // On failure, short-circuit to `RelationNotEvaluated` with the profile's
     // diagnostics appended.
     if let Some(p) = profile {
@@ -371,7 +369,7 @@ pub fn evaluate_relation(
             }
         }
 
-        // STEP 10b: profile pairwise gate (§6.4).
+        // Profile pairwise gate.
         //
         // Fires BEFORE the frame-equality branch so that profiles can reject
         // same-frame pairs with disallowed predicate / relation_type. MUST run
@@ -396,14 +394,14 @@ pub fn evaluate_relation(
         }
     }
 
-    // STEP 11: same-frame?
+    // Same-frame?
     if left.frame_ref.hash == right.frame_ref.hash {
         diagnostics.push(D::APL_SAME_FRAME);
 
-        // STEP 12: aspect set equality.
+        // Aspect set equality.
         if left_query_set == right_query_set {
             diagnostics.push(D::APL_SAME_FRAME_ASPECT_MATCH);
-            // STEP 13
+            // Same frame, same aspects: comparable without a bridge.
             return PairwiseOutput {
                 left: SideCore {
                     core_outcome: left_out.core_outcome,
@@ -419,7 +417,7 @@ pub fn evaluate_relation(
         }
 
         diagnostics.push(D::APL_SAME_FRAME_ASPECT_MISMATCH);
-        // STEP 14
+        // Same frame, different aspects: incomparable (a bridge is not consulted).
         return PairwiseOutput {
             left: SideCore {
                 core_outcome: left_out.core_outcome,
@@ -437,7 +435,7 @@ pub fn evaluate_relation(
     // Cross-frame path.
     diagnostics.push(D::APL_CROSS_FRAME);
 
-    // STEP 15: collect bridge candidates.
+    // Collect bridge candidates.
     //
     // Every candidate must have a canonical hash equal to the hash that was
     // requested. This enforces the content-addressed trust boundary: a resolver
@@ -493,19 +491,19 @@ pub fn evaluate_relation(
         };
     }
 
-    // STEPS 16-17: check each candidate.
+    // Check each candidate.
     let mut found_applicable = false;
     for cand in &candidate_values {
         let bridge = match Bridge::parse(cand) {
             Ok(b) => b,
             Err(_) => {
                 diagnostics.push(D::APL_BRIDGE_INVALID);
-                // STEP 17: structurally-invalid bridges are ignored.
+                // Structurally-invalid bridges are ignored.
                 continue;
             }
         };
 
-        // Core applicability — frame match (§6.1).
+        // Core applicability — frame match.
         if bridge.source_frame.hash != left.frame_ref.hash
             || bridge.target_frame.hash != right.frame_ref.hash
         {
@@ -513,7 +511,7 @@ pub fn evaluate_relation(
             continue;
         }
 
-        // Core applicability — scope match (§6.2).
+        // Core applicability — scope match.
         let bridge_source_set: HashSet<&str> = bridge
             .comparison_scope
             .source_aspects
@@ -534,8 +532,8 @@ pub fn evaluate_relation(
             continue;
         }
 
-        // Profile hook (§6.4). Frames are unconditionally present (same
-        // invariant as the pairwise gate at STEP 10a).
+        // Profile hook. Frames are unconditionally present (same
+        // invariant as the per-side profile re-check above).
         if let Some(p) = profile {
             match p.check_bridge_applicability(&bridge, &left_frame, &right_frame, &input.query) {
                 Ok(()) => {}
@@ -548,10 +546,10 @@ pub fn evaluate_relation(
 
         diagnostics.push(D::APL_BRIDGE_APPLICABLE);
         found_applicable = true;
-        break; // One applicable bridge is sufficient (§7 step 18).
+        break; // One applicable bridge is sufficient.
     }
 
-    // STEPS 18-19.
+    // Outcome: bridged if any candidate was applicable, otherwise incomparable.
     let relation_outcome = if found_applicable {
         RelationOutcome::BridgedComparable
     } else {
@@ -576,12 +574,12 @@ pub fn evaluate_relation(
 // Private helpers
 // ---------------------------------------------------------------------------
 
-/// Dispatch one side of the pair: either run CORE-VERIFY-1 on raw bytes,
+/// Dispatch one side of the pair: either run `verify_receipt` on raw bytes,
 /// or unpack the opaque `VerifiedReceipt` token.
 ///
 /// For the `Prevalidated` path no runtime consistency checks are performed —
 /// the type system guarantees that a `VerifiedReceipt` was produced by
-/// `verify_receipt` and therefore already passed CORE-VERIFY-1.
+/// `verify_receipt` and therefore already passed `verify_receipt`.
 fn resolve_side(
     input: ReceiptInput<'_>,
     carrier: &dyn CarrierVerifier,
@@ -602,9 +600,9 @@ fn resolve_side(
     }
 }
 
-/// Statement structural compatibility per `apl-relation-spec.md §3.2`.
+/// Statement structural compatibility.
 fn structural_compat(a: &Statement, b: &Statement) -> StructuralCompat {
-    // Predicate mismatch is a Core precondition failure (STEPS 6-7);
+    // Predicate mismatch is a Core precondition failure (checked earlier by the predicate-match precondition);
     // reaching this function means predicates match. Defensive check only.
     if a.predicate != b.predicate {
         return StructuralCompat::TopLevelTypeMismatch;
@@ -780,7 +778,7 @@ mod tests {
 
     /// Like `make_claim` but also embeds a single `bridge_refs` entry so that
     /// `supplied_bridges` values whose canonical hash equals `bridge_hash` are
-    /// accepted by the content-addressed hash check in STEP 15.
+    /// accepted by the content-addressed hash check when bridge candidates are collected.
     fn make_claim_with_bridge_ref(
         frame_hash: &str,
         aspects: &[&str],
@@ -815,22 +813,21 @@ mod tests {
         Frame::parse(&frame_value_b()).expect("valid frame_b fixture")
     }
 
-    // ---- AC1: either side apl-invalid → RelationNotEvaluated ----------------
+    // ---- either side apl-invalid → RelationNotEvaluated ----------------
 
     #[test]
-    fn ac1_left_invalid_returns_not_evaluated() {
+    fn left_invalid_returns_not_evaluated() {
         let mut frames = InMemoryFrameResolver::new();
         let fv = frame_value_a();
         let fh = frames.insert(fv.clone());
         let bridges = InMemoryBridgeResolver::new();
 
         // Right is valid; left side is raw bytes verified by an invalid carrier
-        // so CORE-VERIFY-1 returns AplInvalid.
+        // so `verify_receipt` returns AplInvalid.
         let left_carrier = invalid_carrier();
         let right_meta = apl_metadata(&fh.to_string(), &["accuracy"], "score", json!(0.79));
         let right_carrier = valid_carrier(right_meta);
-        // Both sides share the same carrier slot in evaluate_relation, so we
-        // route the valid side through Prevalidated and invalid side through Bytes.
+        // The invalid left side is verified from bytes; the right side is pre-validated.
         let input = PairwiseInput {
             left: ReceiptInput::Bytes(&[]),
             right: ReceiptInput::Prevalidated(VerifiedReceipt::new(
@@ -848,7 +845,7 @@ mod tests {
     }
 
     #[test]
-    fn ac1_right_invalid_returns_not_evaluated() {
+    fn right_invalid_returns_not_evaluated() {
         let mut frames = InMemoryFrameResolver::new();
         let fv = frame_value_a();
         let fh = frames.insert(fv.clone());
@@ -871,10 +868,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_PAIR_RIGHT_INVALID));
     }
 
-    // ---- AC2: left aspects out of claim -------------------------------------
+    // ---- left aspects out of claim -------------------------------------
 
     #[test]
-    fn ac2_left_aspects_out_of_claim() {
+    fn left_aspects_out_of_claim() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -910,10 +907,10 @@ mod tests {
             .contains(&D::APL_RELATION_QUERY_LEFT_ASPECTS_OUT_OF_CLAIM));
     }
 
-    // ---- AC3: right aspects out of claim ------------------------------------
+    // ---- right aspects out of claim ------------------------------------
 
     #[test]
-    fn ac3_right_aspects_out_of_claim() {
+    fn right_aspects_out_of_claim() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -948,10 +945,10 @@ mod tests {
             .contains(&D::APL_RELATION_QUERY_RIGHT_ASPECTS_OUT_OF_CLAIM));
     }
 
-    // ---- AC4: predicate mismatch --------------------------------------------
+    // ---- predicate mismatch --------------------------------------------
 
     #[test]
-    fn ac4_predicate_mismatch() {
+    fn predicate_mismatch() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -987,10 +984,10 @@ mod tests {
             .contains(&D::APL_RELATION_QUERY_PREDICATE_MISMATCH));
     }
 
-    // ---- AC5: content type mismatch -----------------------------------------
+    // ---- content type mismatch -----------------------------------------
 
     #[test]
-    fn ac5_content_type_mismatch() {
+    fn content_type_mismatch() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -1018,10 +1015,10 @@ mod tests {
             .contains(&D::APL_STATEMENT_CONTENT_TYPE_MISMATCH));
     }
 
-    // ---- AC6: object shape mismatch -----------------------------------------
+    // ---- object shape mismatch -----------------------------------------
 
     #[test]
-    fn ac6_object_shape_mismatch() {
+    fn object_shape_mismatch() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -1054,10 +1051,10 @@ mod tests {
             .contains(&D::APL_STATEMENT_OBJECT_SHAPE_MISMATCH));
     }
 
-    // ---- AC7: same frame + identical aspects → SameFrameComparable ----------
+    // ---- same frame + identical aspects → SameFrameComparable ----------
 
     #[test]
-    fn ac7_same_frame_comparable() {
+    fn same_frame_comparable() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -1122,10 +1119,10 @@ mod tests {
         }
     }
 
-    // ---- AC8: same frame + different aspect sets → Incomparable -------------
+    // ---- same frame + different aspect sets → Incomparable -------------
 
     #[test]
-    fn ac8_same_frame_different_query_aspects() {
+    fn same_frame_different_query_aspects() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
 
@@ -1171,10 +1168,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_SAME_FRAME_ASPECT_MISMATCH));
     }
 
-    // ---- AC9: cross-frame + no bridges → Incomparable + AplBridgeNotFound ---
+    // ---- cross-frame + no bridges → Incomparable + AplBridgeNotFound ---
 
     #[test]
-    fn ac9_cross_frame_no_bridges() {
+    fn cross_frame_no_bridges() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame_a = fixture_frame_a();
@@ -1202,10 +1199,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_NOT_FOUND));
     }
 
-    // ---- AC10: cross-frame + bridge with mismatched source frame -----------
+    // ---- cross-frame + bridge with mismatched source frame -----------
 
     #[test]
-    fn ac10_bridge_frame_mismatch() {
+    fn bridge_frame_mismatch() {
         use crate::core::jcs::canonical_hash;
 
         let frames = InMemoryFrameResolver::new();
@@ -1256,10 +1253,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_FRAME_MISMATCH));
     }
 
-    // ---- AC11: cross-frame + bridge scope mismatch --------------------------
+    // ---- cross-frame + bridge scope mismatch --------------------------
 
     #[test]
-    fn ac11_bridge_scope_mismatch() {
+    fn bridge_scope_mismatch() {
         use crate::core::jcs::canonical_hash;
 
         let frames = InMemoryFrameResolver::new();
@@ -1309,10 +1306,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_SCOPE_MISMATCH));
     }
 
-    // ---- AC12: cross-frame + valid bridge → BridgedComparable ---------------
+    // ---- cross-frame + valid bridge → BridgedComparable ---------------
 
     #[test]
-    fn ac12_bridged_comparable() {
+    fn bridged_comparable() {
         use crate::core::jcs::canonical_hash;
 
         let frames = InMemoryFrameResolver::new();
@@ -1361,10 +1358,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_APPLICABLE));
     }
 
-    // ---- AC13: structurally-invalid bridge is ignored -----------------------
+    // ---- structurally-invalid bridge is ignored -----------------------
 
     #[test]
-    fn ac13_invalid_bridge_ignored() {
+    fn invalid_bridge_ignored() {
         use crate::core::jcs::canonical_hash;
 
         let frames = InMemoryFrameResolver::new();
@@ -1413,10 +1410,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_INVALID));
     }
 
-    // ---- AC13b: legacy bridge version "0.1" is ignored as invalid -----------------------
+    // ---- legacy bridge version "0.1" is ignored as invalid -----------------------
 
     #[test]
-    fn ac13b_legacy_version_bridge_ignored() {
+    fn legacy_version_bridge_ignored() {
         use crate::core::jcs::canonical_hash;
 
         let frames = InMemoryFrameResolver::new();
@@ -1466,10 +1463,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_INVALID));
     }
 
-    // ---- AC15: bridge direction is enforced ---------------------------------
+    // ---- bridge direction is enforced ---------------------------------
 
     #[test]
-    fn ac15_bridge_direction_enforced() {
+    fn bridge_direction_enforced() {
         use crate::core::jcs::canonical_hash;
 
         let frames = InMemoryFrameResolver::new();
@@ -1519,10 +1516,10 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_FRAME_MISMATCH));
     }
 
-    // ---- AC16: supplied bridges participate in the pipeline ----------------
+    // ---- supplied bridges participate in the pipeline ----------------
 
     #[test]
-    fn ac16_supplied_bridge_participates() {
+    fn supplied_bridge_participates() {
         use crate::core::jcs::canonical_hash;
 
         let frames = InMemoryFrameResolver::new();
@@ -1572,7 +1569,7 @@ mod tests {
         assert_eq!(out.relation_outcome, RelationOutcome::BridgedComparable);
     }
 
-    // ---- AC17-19: profile pairwise gate -------------------------------------
+    // ---- profile pairwise gate -------------------------------------
 
     struct RejectAllPairwise;
 
@@ -1594,7 +1591,7 @@ mod tests {
     }
 
     #[test]
-    fn ac17_profile_check_pairwise_invoked_after_compat() {
+    fn profile_check_pairwise_invoked_after_compat() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -1623,7 +1620,7 @@ mod tests {
     }
 
     #[test]
-    fn ac18_profile_rejection_same_frame_branch_not_entered() {
+    fn profile_rejection_same_frame_branch_not_entered() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame = fixture_frame_a();
@@ -1651,7 +1648,7 @@ mod tests {
     }
 
     #[test]
-    fn ac19_profile_rejection_cross_frame_not_entered() {
+    fn profile_rejection_cross_frame_not_entered() {
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
         let frame_a = fixture_frame_a();
@@ -1680,10 +1677,10 @@ mod tests {
         assert!(!out.diagnostics.contains(&D::APL_BRIDGE_NOT_FOUND));
     }
 
-    // ---- AC20+AC21: Prevalidated path + profile gate is fail-closed ---------
+    // ---- Prevalidated path + profile gate is fail-closed ---------
 
     #[test]
-    fn ac20_ac21_prevalidated_same_frame_profile_gate_runs() {
+    fn prevalidated_same_frame_profile_gate_runs() {
         // Both sides are Prevalidated with a shared frame.
         // Profile rejects the pair => must be Incomparable, not SameFrameComparable.
         let frames = EmptyFrameResolver;
@@ -1716,10 +1713,10 @@ mod tests {
         assert!(!out.diagnostics.contains(&D::APL_SAME_FRAME));
     }
 
-    // ---- AC14: The Two MMLU Scores adversarial demo -------------------------
+    // ---- The Two MMLU Scores adversarial example -------------------------
 
     #[test]
-    fn ac14_two_mmlu_scores_incomparable() {
+    fn two_mmlu_scores_incomparable() {
         // Two claims with different frames (mmlu/dev vs mmlu/test-lite),
         // no bridge in receipts or supplied. Expected: Incomparable with
         // AplCrossFrame + AplBridgeNotFound.
@@ -1750,13 +1747,12 @@ mod tests {
         assert!(out.diagnostics.contains(&D::APL_BRIDGE_NOT_FOUND));
     }
 
-    // ---- Prevalidated compile-time guard (AC20 doc test support) -----------
+    // ---- Prevalidated variant construction ------------------------------
 
     #[test]
-    fn prevalidated_requires_frame_to_construct() {
-        // This test verifies that ReceiptInput::Prevalidated is constructible
-        // via VerifiedReceipt::new. The type system ensures the token can only
-        // be produced by verify_receipt (pub(crate) constructor).
+    fn prevalidated_variant_is_constructed_from_verified_receipt() {
+        // Constructs a `VerifiedReceipt` through the crate-internal constructor
+        // and checks that wrapping it yields the `Prevalidated` variant.
         let frame = fixture_frame_a();
         let fh = frame.canonical_hash().to_string();
         let input = ReceiptInput::Prevalidated(VerifiedReceipt::new(
@@ -1764,7 +1760,6 @@ mod tests {
             make_claim(&fh, &["accuracy"], "score", json!(0.78)),
             frame,
         ));
-        // Variant is constructible; verify no panic from the match.
         assert!(matches!(input, ReceiptInput::Prevalidated(_)));
     }
 
@@ -1778,32 +1773,26 @@ mod tests {
         let bridges = InMemoryBridgeResolver::new();
 
         let meta = apl_metadata(&fh.to_string(), &["accuracy"], "score", json!(0.78));
-        let carrier_left = valid_carrier(meta.clone());
-        let carrier_right = valid_carrier(meta);
+        let carrier = valid_carrier(meta);
 
-        // Use Bytes for both sides; carrier must be the same for simplicity —
-        // we route through carrier_left for both since CarrierVerifier takes `&self`.
+        // Both sides are verified from bytes through the same carrier.
         let input = PairwiseInput {
             left: ReceiptInput::Bytes(&[]),
             right: ReceiptInput::Bytes(&[]),
             query: base_query(),
             supplied_bridges: vec![],
         };
-        let out = evaluate_relation(input, &carrier_left, &frames, &bridges, None);
-        // Both sides use the same carrier stub that returns the same metadata,
-        // so both point to the same frame hash → SameFrameComparable.
+        let out = evaluate_relation(input, &carrier, &frames, &bridges, None);
+        // The carrier returns the same metadata for both sides, so both claims
+        // pin the same frame hash → SameFrameComparable.
         assert_eq!(out.relation_outcome, RelationOutcome::SameFrameComparable);
-        drop(carrier_right); // suppress unused warning
     }
 
-    // ---- structural_compat direct unit tests (covers private helper) ---------
+    // ---- statement structural compatibility ---------
 
     #[test]
     fn structural_compat_predicate_mismatch_returns_top_level_type_mismatch() {
-        // Exercises the defensive `a.predicate != b.predicate` branch (line 515-516).
-        // This path is unreachable through the public API (the predicate check at
-        // STEP 6-7 fires first), so it must be tested by calling the private
-        // helper directly.
+        // Statements with differing predicates are reported as a top-level type mismatch.
         let a = Statement {
             predicate: "score".to_owned(),
             content: json!(1),
@@ -1820,7 +1809,7 @@ mod tests {
 
     #[test]
     fn structural_compat_null_vs_null_compatible() {
-        // Exercises TypeTag::Null (line 535) via top_level_tag.
+        // Two null statements are compatible.
         let a = Statement {
             predicate: "p".to_owned(),
             content: json!(null),
@@ -1834,7 +1823,7 @@ mod tests {
 
     #[test]
     fn structural_compat_bool_vs_bool_compatible() {
-        // Exercises TypeTag::Bool (line 536) via top_level_tag.
+        // Two boolean statements are compatible.
         let a = Statement {
             predicate: "p".to_owned(),
             content: json!(true),
@@ -1848,7 +1837,7 @@ mod tests {
 
     #[test]
     fn structural_compat_string_vs_string_compatible() {
-        // Exercises TypeTag::String (line 538) via top_level_tag.
+        // Two string statements are compatible.
         let a = Statement {
             predicate: "p".to_owned(),
             content: json!("hello"),
@@ -1862,7 +1851,7 @@ mod tests {
 
     #[test]
     fn structural_compat_array_vs_array_compatible() {
-        // Exercises TypeTag::Array (line 539) via top_level_tag.
+        // Two array statements are compatible.
         let a = Statement {
             predicate: "p".to_owned(),
             content: json!([1, 2]),
@@ -1876,7 +1865,7 @@ mod tests {
 
     #[test]
     fn structural_compat_object_shape_mismatch() {
-        // Exercises ObjectShapeMismatch (line 527).
+        // Objects with different key sets are an object-shape mismatch.
         let a = Statement {
             predicate: "p".to_owned(),
             content: json!({"x": 1, "y": 2}),
@@ -1893,7 +1882,7 @@ mod tests {
 
     #[test]
     fn structural_compat_object_same_keys_compatible() {
-        // Both contents are objects with identical key sets → Compatible (line 528 `}`).
+        // Both contents are objects with identical key sets → Compatible.
         let a = Statement {
             predicate: "p".to_owned(),
             content: json!({"value": 0.78, "unit": "fraction"}),
@@ -1907,7 +1896,7 @@ mod tests {
 
     #[test]
     fn structural_compat_null_vs_bool_type_mismatch() {
-        // Exercises TypeTag::Null vs TypeTag::Bool (top-level type mismatch, line 521).
+        // A null statement against a boolean statement is a top-level type mismatch.
         let a = Statement {
             predicate: "p".to_owned(),
             content: json!(null),
@@ -1922,22 +1911,20 @@ mod tests {
         );
     }
 
-    // ---- Empty stub resolvers coverage (lines 597-606) ----------------------
+    // ---- Empty stub resolvers ----------------------
 
     #[test]
     #[should_panic(expected = "UnreachableCarrier must not be called")]
     fn unreachable_carrier_panics_when_called() {
         // Documents the invariant: UnreachableCarrier is a test guard that must
-        // never be consulted. Lines 590-591 are intentionally exercised here
-        // only to satisfy patch coverage; production code never calls this path.
+        // never be consulted; calling it panics.
         let c = UnreachableCarrier;
         c.verify_carrier(&[]);
     }
 
     #[test]
     fn empty_frame_resolver_returns_not_found() {
-        // Exercises EmptyFrameResolver::resolve (lines 597-599) by using it in
-        // a Prevalidated evaluate_relation call so the resolver method body runs.
+        // EmptyFrameResolver resolves every hash to NotFound.
         use crate::core::hash::Hash;
         use crate::core::resolver::FrameResolution;
 
@@ -1948,7 +1935,7 @@ mod tests {
 
     #[test]
     fn empty_bridge_resolver_returns_not_found() {
-        // Exercises EmptyBridgeResolver::resolve (lines 604-606).
+        // EmptyBridgeResolver resolves every hash to NotFound.
         use crate::core::hash::Hash;
 
         let resolver = EmptyBridgeResolver;
@@ -2089,7 +2076,7 @@ mod tests {
         let frame = fixture_frame_a();
         let fh = frame.canonical_hash().to_string();
 
-        // Build tokens WITHOUT a profile — CORE-VERIFY-1 succeeds, token is Some.
+        // Build tokens WITHOUT a profile — `verify_receipt` succeeds, token is Some.
         let token_l = VerifiedReceipt::new(
             core_valid_output(),
             make_claim(&fh, &["accuracy"], "score", json!(0.78)),
@@ -2119,22 +2106,22 @@ mod tests {
         assert!(!out.diagnostics.contains(&D::APL_SAME_FRAME));
     }
 
-    // ---- RejectAllPairwise id() coverage (line 1331-1333) -------------------
+    // ---- RejectAllPairwise id() -------------------
 
     #[test]
     fn reject_all_pairwise_id_is_accessible() {
-        // Exercises RejectAllPairwise::id (lines 1331-1333).
+        // RejectAllPairwise reports its profile id.
         use crate::profile::trait_def::Profile;
         let p = RejectAllPairwise;
         assert_eq!(p.id(), "reject-all-pairwise");
     }
 
-    // ---- Profile pairwise gate OK branch (line 337) -------------------------
+    // ---- Profile pairwise gate accepts the pair -------------------------
 
     #[test]
-    fn profile_pairwise_gate_ok_branch_proceeds_to_same_frame() {
-        // Profile accepts the pair; the Ok(()) => {} branch (line 337) is taken
-        // and evaluation continues to SameFrameComparable.
+    fn profile_pairwise_gate_accepting_proceeds_to_same_frame() {
+        // The profile accepts the pair, so evaluation continues to
+        // SameFrameComparable.
         struct AcceptAllPairwise;
         impl crate::profile::trait_def::Profile for AcceptAllPairwise {
             fn id(&self) -> &'static str {
@@ -2167,11 +2154,11 @@ mod tests {
         assert_eq!(out.relation_outcome, RelationOutcome::SameFrameComparable);
     }
 
-    // ---- Bridge from resolver (lines 393-395) -------------------------------
+    // ---- Bridge from resolver -------------------------------
 
     #[test]
     fn bridge_from_resolver_found_leads_to_bridged_comparable() {
-        // Exercises BridgeResolution::Found in the bridge-collection loop (lines 393-395).
+        // A bridge found by the resolver is collected for the comparison.
         // The claim's bridge_refs reference a bridge that is in the resolver.
         use crate::core::jcs::canonical_hash;
 
@@ -2353,9 +2340,8 @@ mod tests {
     #[test]
     fn resolver_returned_bridge_with_correct_hash_accepted() {
         // Regression: a resolver that returns the correct bridge (canonical_hash
-        // matches requested hash) must still lead to BridgedComparable.
-        // This test mirrors bridge_from_resolver_found_leads_to_bridged_comparable
-        // and asserts no hash-mismatch diagnostic is emitted.
+        // matches requested hash) leads to BridgedComparable without a
+        // hash-mismatch diagnostic.
         use crate::core::jcs::canonical_hash;
         use crate::core::resolver::InMemoryBridgeResolver;
 
@@ -2527,12 +2513,12 @@ mod tests {
         );
     }
 
-    // ---- check_bridge_applicability Ok and Err paths (lines 455-459) --------
+    // ---- check_bridge_applicability Ok and Err paths --------
 
     #[test]
     fn profile_check_bridge_applicability_ok_leads_to_bridged_comparable() {
-        // Profile accepts the bridge candidate; Ok(()) branch (line 456) is taken
-        // and evaluation yields BridgedComparable.
+        // The profile accepts the bridge candidate, so evaluation yields
+        // BridgedComparable.
         use crate::core::jcs::canonical_hash;
 
         struct AcceptAllBridges;
@@ -2600,7 +2586,7 @@ mod tests {
     #[test]
     fn profile_check_bridge_applicability_err_skips_candidate() {
         // Profile rejects every bridge candidate via check_bridge_applicability.
-        // Lines 457-459 (extend diagnostics + continue) must be exercised.
+        // The rejected candidate contributes its diagnostics and is skipped.
         use crate::core::jcs::canonical_hash;
 
         struct RejectAllBridges;
@@ -2801,8 +2787,8 @@ mod tests {
 
     // ---- Per-side profile re-check: check_frame failure on right side -------
 
-    /// check_frame passes for the left side but fails for the right side.
-    /// The existing test covers left-side check_frame failure; this covers right.
+    /// check_frame passes for the left side but fails for the right side:
+    /// evaluation short-circuits to `relation-not-evaluated`.
     #[test]
     fn profile_check_frame_failure_on_right_side_shortcircuits() {
         use std::sync::atomic::{AtomicU32, Ordering};
@@ -2991,12 +2977,10 @@ mod tests {
             .contains(&DiagnosticCode::new("test-profile-right-cross-rejected")));
     }
 
-    // ---- check_frame left-side failure (verify RejectAllFrames::id coverage) -
+    // ---- check_frame left-side failure (RejectAllFrames::id) -
 
-    /// Exercises RejectAllFrames::id so that the method body (line 1867-1869) is
-    /// instrumented as covered.  The id() method is a required trait method and
-    /// must be called explicitly here since the pairwise evaluation path never
-    /// calls Profile::id at runtime.
+    /// RejectAllFrames reports its profile id. The id() method is a required
+    /// trait method that the pairwise evaluation path does not call.
     #[test]
     fn reject_all_frames_id_is_accessible() {
         struct RejectAllFrames;
@@ -3021,7 +3005,7 @@ mod tests {
     // ---- check_frame left-side failure (explicit, paired with right-side) ----
 
     /// Profile rejects all frames via check_frame; left side is the first
-    /// iteration of the per-side loop, so the return at lines 335-347 fires
+    /// iteration of the per-side loop, so the early return fires
     /// before the right side is ever evaluated.
     #[test]
     fn profile_check_frame_failure_on_left_side_shortcircuits() {

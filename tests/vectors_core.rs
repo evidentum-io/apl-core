@@ -1,4 +1,4 @@
-//! Vector-driven integration tests for apl-core.
+//! Vector-driven integration tests for apl-protocol-core.
 //!
 //! Loads every fixture from `test_data/vectors/single/` and
 //! `test_data/vectors/pairwise/` and runs the fixtures through the core
@@ -7,10 +7,10 @@
 //!
 //! # Mock carrier
 //!
-//! ATL carrier integration is not available in apl-core. All single-receipt
+//! ATL carrier integration is not available in apl-protocol-core. All single-receipt
 //! vectors use a `MockCarrier` that unconditionally returns `CarrierOutcome::Valid`
 //! and wraps the vector's `metadata_apl` value in the expected `{"apl": ...}`
-//! envelope. This exercises every APL-layer verification step while bypassing
+//! envelope. This runs the full APL-layer verification while bypassing
 //! ATL cryptography, which is tested in `atl-core` directly.
 //!
 //! Pairwise vectors use a `DispatchMockCarrier` that distinguishes the two
@@ -20,7 +20,7 @@
 //!
 //! Vectors whose `carrier` field equals `"invalid"` use a `AlwaysInvalidCarrier`
 //! that unconditionally returns `CarrierOutcome::Invalid`, which lets the
-//! carrier-failure test class be exercised without any ATL dependency.
+//! carrier-failure test class run without any ATL dependency.
 //!
 //! # Hash placeholder substitution
 //!
@@ -32,7 +32,7 @@
 
 use std::{fs, path::Path};
 
-use apl_core::prelude::*;
+use apl_protocol_core::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -187,7 +187,7 @@ impl CarrierVerifier for DispatchMockCarrier {
 /// - `"<FRAME_HASH:N>"` — replaced with `canonical_hash(frames[N])`.
 /// - `"<BRIDGE_HASH:N>"` — replaced with `canonical_hash(supplied_bridges[N])`.
 ///   Use this in `bridge_refs` entries inside claim fixtures so that the
-///   content-addressed hash check in `evaluate_relation` STEP 15 accepts the
+///   content-addressed hash check in `evaluate_relation` accepts the
 ///   corresponding supplied bridge.
 ///
 /// The substitution is recursive — it walks the entire JSON tree so that

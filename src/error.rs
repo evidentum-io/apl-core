@@ -1,4 +1,4 @@
-//! Core error types for apl-core.
+//! Core error types for apl-protocol-core.
 //!
 //! These errors represent library-level failures: JSON parse errors,
 //! resolver infrastructure failures, JCS canonicalization errors, profile
@@ -57,7 +57,7 @@ pub enum AplError {
     InvalidArgument(String),
 }
 
-/// Result type alias for apl-core operations.
+/// Result type alias for apl-protocol-core operations.
 pub type AplResult<T> = Result<T, AplError>;
 
 impl From<hex::FromHexError> for AplError {

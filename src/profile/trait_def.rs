@@ -8,13 +8,12 @@
 //!
 //! # Contract
 //!
-//! Per `apl-spec.md §9.10` and `§17`: "Profiles MAY tighten relation-layer
-//! requirements and MAY introduce additional `claim.kind`, required bridge
-//! semantics, or required transformation declarations." Per
-//! `apl-relation-spec.md §6.4`: "Profiles MUST NOT weaken core requirements on
-//! directionality, frame match or scope match."
+//! Vertical profiles MAY define a
+//! stricter applicability algorithm (tighter scope equality, bridge-kind-specific checks, or
+//! required profile-specific diagnostics) and MUST NOT relax core requirements on
+//! directionality, frame match or scope match. In v1.0 `claim.kind` is always `"observation"`.
 //!
-//! # Hook Invocation Order (single-receipt, CORE-VERIFY-1)
+//! # Hook Invocation Order (single-receipt, `verify_receipt`)
 //!
 //! 1. [`Profile::check_claim`] — claim-only invariants (e.g. allowed predicates).
 //! 2. [`Profile::check_frame`] — frame-only invariants.
@@ -23,7 +22,7 @@
 //! Each hook short-circuits on `Err`: if `check_claim` fails, `check_frame`
 //! and `cross_check` are NOT invoked.
 //!
-//! # Hook Invocation Order (pairwise, RELATION-1)
+//! # Hook Invocation Order (pairwise, `evaluate_relation`)
 //!
 //! 4. [`Profile::check_pairwise_relation`] — invoked AFTER Core preconditions
 //!    and statement structural compatibility pass, BEFORE the frame-equality
@@ -65,7 +64,7 @@ pub type ProfileCheckResult = Result<(), ProfileFailure>;
 /// relation-layer output does not have a `failure_classes` field.
 pub type BridgeCheckResult = Result<(), Vec<DiagnosticCode>>;
 
-/// Pluggable vertical-profile check hooks per `apl-spec.md §17` and `§9.10`.
+/// Pluggable vertical-profile check hooks.
 ///
 /// Profiles MAY tighten core requirements but MUST NOT weaken them. A profile
 /// receives only the artifacts and the query — it cannot inspect whether Core
@@ -103,12 +102,12 @@ pub trait Profile: Send + Sync + 'static {
 
     /// Single-receipt claim check.
     ///
-    /// Called by CORE-VERIFY-1 after Core steps 1–8 complete (carrier, claim
+    /// Called by `verify_receipt` after the Core checks complete (carrier, claim
     /// parse, frame resolve, kernel, aspect linkage). Use this hook to enforce
-    /// claim-only profile invariants (e.g. allowed `claim.kind` or `predicate`
-    /// values per `apl-spec.md §17`).
+    /// claim-only profile invariants (e.g. allowed `predicate`
+    /// values); profiles may tighten Core requirements but not relax them.
     ///
-    /// On `Err(profile_failure)`, CORE-VERIFY-1 sets `core_outcome =
+    /// On `Err(profile_failure)`, `verify_receipt` sets `core_outcome =
     /// AplInvalid`, `failure_classes = [failure.failure_class]`, and appends
     /// `failure.diagnostics`. The remaining hooks (`check_frame`,
     /// `cross_check`) are NOT invoked.
@@ -124,7 +123,7 @@ pub trait Profile: Send + Sync + 'static {
 
     /// Single-receipt frame check.
     ///
-    /// Called by CORE-VERIFY-1 after `check_claim` returns `Ok(())`. Same
+    /// Called by `verify_receipt` after `check_claim` returns `Ok(())`. Same
     /// rejection semantics as `check_claim`. Use this hook for frame-only
     /// profile invariants (e.g. allowed `frame.scope` shapes).
     ///
@@ -139,10 +138,10 @@ pub trait Profile: Send + Sync + 'static {
 
     /// Single-receipt joint claim + frame check.
     ///
-    /// Called by CORE-VERIFY-1 after BOTH `check_claim` and `check_frame`
+    /// Called by `verify_receipt` after BOTH `check_claim` and `check_frame`
     /// return `Ok(())`. This is the only hook that can enforce invariants
-    /// requiring both artifacts simultaneously — e.g. AI-Eval §5.4
-    /// (`frame.aspect[0] == claim.aspect_refs[0]`) and §6.2
+    /// requiring both artifacts simultaneously — e.g. AI-Eval aspect alignment
+    /// (`frame.aspect[0] == claim.aspect_refs[0]`) and benchmark linkage
     /// (`claim.statement.content.benchmark_id ==
     /// frame.scope.benchmark_id`).
     ///
@@ -161,14 +160,14 @@ pub trait Profile: Send + Sync + 'static {
 
     /// Pairwise profile gate — applies to BOTH same-frame and cross-frame paths.
     ///
-    /// Called by RELATION-1 after structural preconditions (§7.3–§7.7) have
+    /// Called by `evaluate_relation` after structural preconditions have
     /// passed and BEFORE the frame-equality branch selects same-frame vs
     /// cross-frame. Use this hook to enforce profile-level restrictions on the
     /// query (e.g. allowed `predicate`, allowed `relation_type`) that must hold
     /// regardless of whether the pair is same-frame-comparable or
     /// bridged-comparable.
     ///
-    /// On `Err(diagnostics)`, RELATION-1 returns `Incomparable` with the
+    /// On `Err(diagnostics)`, `evaluate_relation` returns `Incomparable` with the
     /// diagnostics appended, without entering the same-frame branch or
     /// collecting bridge candidates.
     ///
@@ -199,10 +198,10 @@ pub trait Profile: Send + Sync + 'static {
 
     /// Pairwise bridge applicability check (cross-frame path only).
     ///
-    /// Called by RELATION-1 for every candidate bridge that has ALREADY passed
+    /// Called by `evaluate_relation` for every candidate bridge that has ALREADY passed
     /// Core frame-match and scope-match, AND after `check_pairwise_relation`
     /// returned `Ok(())`. Use this hook for bridge-kind-specific tightening
-    /// (e.g. AI-Eval §7.7 procedure identity checks by `bridge_kind`).
+    /// (e.g. AI-Eval procedure identity checks by `bridge_kind`).
     ///
     /// On `Err(diagnostics)`, the candidate is rejected and the loop continues
     /// with the next candidate. The profile MUST NOT accept a bridge that would
@@ -401,14 +400,14 @@ mod tests {
         assert_eq!(p.check_claim(&claim), Ok(()));
     }
 
-    // AC1: trait object safety via Box<dyn Profile>
+    // trait object safety via Box<dyn Profile>
     #[test]
     fn usable_as_box_dyn_profile() {
         let p: Box<dyn Profile> = Box::new(AcceptAll);
         assert_eq!(p.id(), "accept-all");
     }
 
-    // AC12: Profile: Send + Sync + 'static so that Box<dyn Profile> can be
+    // Profile: Send + Sync + 'static so that Box<dyn Profile> can be
     // shared across threads.
     #[test]
     fn send_sync_static_bound() {

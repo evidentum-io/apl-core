@@ -21,9 +21,9 @@ checksum = "7f202df86484c868dbad7eaa557ef785d5c66295e41b460ef922eca0723b842c"
 
 [[package]]
 name = "apl-ai-eval"
-version = "1.0.2"
+version = "2.0.0"
 dependencies = [
- "apl-core",
+ "apl-protocol-core",
  "hex",
  "pretty_assertions",
  "proptest",
@@ -32,8 +32,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "apl-core"
-version = "0.21.0"
+name = "apl-protocol-core"
+version = "0.22.0"
 dependencies = [
  "atl-core",
  "hex",

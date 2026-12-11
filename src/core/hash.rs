@@ -1,16 +1,16 @@
-//! Content-addressed hash parsing and Reference Object (`apl-spec.md §4`).
+//! Content-addressed hash parsing and Reference Object.
 //!
 //! This module implements the two content-addressed primitives:
 //!
-//! 1. **Hash string parsing** (`§4.1`, `§4.2`) — every content-addressed reference
-//!    in APL uses `sha256:<lowercase-hex>`. apl-core only supports SHA-256; any
+//! 1. **Hash string parsing** — every content-addressed reference
+//!    in APL uses `sha256:<lowercase-hex>`. apl-protocol-core only supports SHA-256; any
 //!    other prefix is rejected.
 //!
-//! 2. **Reference Object** (`§4.5`) — `{ "hash": "sha256:...", "resolver_hint": "optional-string" }`.
+//! 2. **Reference Object** — `{ "hash": "sha256:...", "resolver_hint": "optional-string" }`.
 //!
-//! # Critical Principle (`§4.4`)
+//! # Critical Principle
 //!
-//! `hash` is **identity**. `resolver_hint` is a resolution convenience. apl-core
+//! `hash` is **identity**. `resolver_hint` is a resolution convenience. apl-protocol-core
 //! MUST NOT treat `resolver_hint` as part of identity under any circumstance.
 //! Two references with the same `hash` and different `resolver_hint` refer to the
 //! same artifact.
@@ -21,10 +21,10 @@ use serde::{Deserialize, Serialize};
 
 /// A validated SHA-256 hash value (32 bytes).
 ///
-/// Per `apl-spec.md §4.1`, APL Core v1.0 uses SHA-256 exclusively. Instances of
+/// This implementation of APL Core v1.0 uses SHA-256 exclusively. Instances of
 /// `Hash` guarantee that the underlying byte sequence was produced from a
 /// syntactically valid `sha256:<lowercase-hex>` string (or from a direct
-/// canonical-hash computation over JCS bytes in JCS-1).
+/// canonical-hash computation over JCS bytes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Hash([u8; 32]);
 
@@ -54,7 +54,7 @@ impl Hash {
 /// # Examples
 ///
 /// ```
-/// use apl_core::core::hash::parse_hash_string;
+/// use apl_protocol_core::core::hash::parse_hash_string;
 ///
 /// let h = parse_hash_string(
 ///     "sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -80,15 +80,15 @@ impl<'de> Deserialize<'de> for Hash {
     }
 }
 
-/// A Reference Object per `apl-spec.md §4.5`.
+/// A Reference Object.
 ///
-/// `hash` is identity (`§4.4`). `resolver_hint` is a convenience for resolution
+/// `hash` is identity. `resolver_hint` is a convenience for resolution
 /// and MUST NOT be used as canonical identity.
 ///
 /// # Examples
 ///
 /// ```
-/// use apl_core::core::hash::Reference;
+/// use apl_protocol_core::core::hash::Reference;
 /// use serde_json::json;
 ///
 /// let v = json!({ "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000" });
@@ -106,19 +106,19 @@ pub struct Reference {
 impl Reference {
     /// Parse a Reference Object from a `serde_json::Value`.
     ///
-    /// Enforces the typing rules of `apl-spec.md §4.5`:
+    /// Enforces the following typing rules:
     /// - `hash` is REQUIRED and MUST be a valid hash string
     /// - `resolver_hint`, if present and non-null, MUST be a non-empty string
-    /// - JSON `null` for `resolver_hint` is treated as absent
+    /// - JSON `null` for `resolver_hint` is treated as absent (behavior of this implementation)
     ///
     /// # Errors
     ///
-    /// Returns [`ParseError`] if the value does not conform to `§4.5`.
+    /// Returns [`ParseError`] if the value does not conform to the Reference Object rules.
     ///
     /// # Examples
     ///
     /// ```
-    /// use apl_core::core::hash::Reference;
+    /// use apl_protocol_core::core::hash::Reference;
     /// use serde_json::json;
     ///
     /// let v = json!({
@@ -155,7 +155,7 @@ impl Reference {
 
 /// Parse errors that arise from hash and reference parsing.
 ///
-/// These errors carry enough context for CORE-VERIFY-1 to emit the correct
+/// These errors carry enough context for `verify_receipt` to emit the correct
 /// `Diagnostic` and `FailureClass`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParseError {
@@ -222,8 +222,8 @@ impl std::error::Error for ParseError {}
 
 /// Parse `sha256:<lowercase-hex-64>` into a validated [`struct@Hash`].
 ///
-/// Per `apl-spec.md §4.2` the prefix is case-sensitive and the hex body MUST
-/// be lowercase. Uppercase hex or any other algorithm prefix is rejected.
+/// The string is the lowercase prefix `sha256:` followed by
+/// lowercase hex. Uppercase hex or any other algorithm prefix is rejected.
 ///
 /// # Errors
 ///
@@ -232,7 +232,7 @@ impl std::error::Error for ParseError {}
 /// # Examples
 ///
 /// ```
-/// use apl_core::core::hash::parse_hash_string;
+/// use apl_protocol_core::core::hash::parse_hash_string;
 ///
 /// let h = parse_hash_string(
 ///     "sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -244,7 +244,7 @@ pub fn parse_hash_string(s: &str) -> Result<Hash, ParseError> {
         return Err(ParseError::Empty);
     }
 
-    // Per §4.2 the prefix is exactly "sha256:" (case-sensitive).
+    // The prefix is exactly "sha256:" (case-sensitive).
     let rest = match s.strip_prefix("sha256:") {
         Some(rest) => rest,
         None => {
@@ -260,7 +260,7 @@ pub fn parse_hash_string(s: &str) -> Result<Hash, ParseError> {
         return Err(ParseError::InvalidLength { actual: rest.len() });
     }
 
-    // Case-sensitive lowercase-hex check per §4.2 (uppercase MUST be rejected).
+    // Case-sensitive lowercase-hex check (uppercase MUST be rejected).
     for c in rest.chars() {
         if !matches!(c, '0'..='9' | 'a'..='f') {
             return Err(ParseError::InvalidHexCharacter { character: c });
@@ -460,7 +460,7 @@ mod reference_parse_tests {
 
     #[test]
     fn hash_identity_is_independent_of_resolver_hint() {
-        // Per §4.4 — `resolver_hint` is NOT part of identity.
+        // `resolver_hint` is NOT part of identity.
         let a = Reference::parse(&json!({ "hash": h() })).unwrap();
         let b = Reference::parse(&json!({ "hash": h(), "resolver_hint": "https://a" })).unwrap();
         let c = Reference::parse(&json!({ "hash": h(), "resolver_hint": "https://b" })).unwrap();

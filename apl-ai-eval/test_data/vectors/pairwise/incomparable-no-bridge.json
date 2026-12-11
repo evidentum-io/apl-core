@@ -1,7 +1,7 @@
 {
   "name": "incomparable-no-bridge",
-  "description": "The Two MMLU Scores — canonical adversarial demo under AI-Eval profile. Observation A used lm-eval-harness@0.4.2 + exact-match-v1 on mmlu/dev; Observation B used custom-runner@2.1 + llm-judge-v3 on mmlu/test-lite. Both are individually profile-valid. Without a bridge they are incomparable.",
-  "source": "apl-adversarial-demo.md + apl-ai-eval-profile.md §13",
+  "description": "The Two MMLU Scores — canonical adversarial example under the AI-Eval profile. Observation A used lm-eval-harness@0.4.2 + exact-match-v1 on mmlu/dev; Observation B used custom-runner@2.1 + llm-judge-v3 on mmlu/test-lite. Both are individually profile-valid. Without a bridge they are incomparable.",
+  "source": "fabricated — AI-Eval profile vector",
   "left": {
     "metadata_apl": {
       "version": "1.0",

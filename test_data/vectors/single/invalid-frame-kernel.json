@@ -1,6 +1,6 @@
 {
   "name": "invalid-frame-kernel",
-  "description": "Receipt where the resolved frame lacks both procedure and instrument — violates the mandatory frame kernel check at apl-spec.md §10.4. Core verifier must return apl-invalid + frame-failure.",
+  "description": "Receipt where the resolved frame lacks both procedure and instrument — violates the mandatory frame kernel check of the APL Frame rules. Core verifier must return apl-invalid + frame-failure.",
   "source": "fabricated — frame without procedure or instrument",
   "metadata_apl": {
     "version": "1.0",

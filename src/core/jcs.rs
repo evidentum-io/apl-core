@@ -1,9 +1,9 @@
-//! Canonical equality helpers per `apl-spec.md §4.3.1`.
+//! Canonical equality helpers.
 //!
-//! This module provides the four canonical-equality primitives required by the
-//! APL specification. All canonicalization is delegated to
+//! This module provides the four canonical-equality primitives used by this
+//! crate. All canonicalization is delegated to
 //! `atl_core::canonicalize`, which implements RFC 8785 (JSON
-//! Canonicalization Scheme). `apl-core` does **not** re-implement JCS.
+//! Canonicalization Scheme). `apl-protocol-core` does **not** re-implement JCS.
 //!
 //! # Functions
 //!
@@ -16,7 +16,7 @@
 //!
 //! # Canonical Identity Rule
 //!
-//! Per `apl-spec.md §4.3.1`, the **only** normatively compatible way to check
+//! In this crate the **only** way to check
 //! whether two APL JSON objects are identical is through exact byte equality of
 //! their JCS-canonical representations. Do **not** use `serde_json::Value PartialEq`
 //! for identity checks because it does not normalize number formatting, key
@@ -29,9 +29,9 @@ use crate::core::hash::Hash;
 
 /// Compute the JCS-canonical byte representation of a JSON value.
 ///
-/// This is the **single point of contact** between `apl-core` and
+/// This is the **single point of contact** between `apl-protocol-core` and
 /// `atl_core::canonicalize`. All other functions in this module call this
-/// one; no other module in `apl-core` should call `atl_core::canonicalize` directly.
+/// one; no other module in `apl-protocol-core` should call `atl_core::canonicalize` directly.
 ///
 /// Per RFC 8785 the output is always valid UTF-8.
 ///
@@ -46,7 +46,7 @@ use crate::core::hash::Hash;
 /// # Examples
 ///
 /// ```rust
-/// use apl_core::core::jcs::canonical_bytes;
+/// use apl_protocol_core::core::jcs::canonical_bytes;
 /// use serde_json::json;
 ///
 /// let bytes = canonical_bytes(&json!({"b": 1, "a": 2}));
@@ -73,15 +73,15 @@ fn try_canonical_bytes(v: &Value) -> Option<Vec<u8>> {
 
 /// Exact-byte equality of the JCS-canonical representations of `a` and `b`.
 ///
-/// This is the **only** normatively compatible way to check JSON-object identity
-/// per `apl-spec.md §4.3.1`. Callers **must not** fall back to
+/// This is the **only** way this crate checks JSON-object identity.
+/// Callers **must not** fall back to
 /// `serde_json::Value` structural comparison because it does not normalize
 /// number formatting, key ordering, or string escape equivalences.
 ///
 /// # Examples
 ///
 /// ```rust
-/// use apl_core::core::jcs::canonical_equal;
+/// use apl_protocol_core::core::jcs::canonical_equal;
 /// use serde_json::json;
 ///
 /// // Key order is irrelevant — JCS sorts keys.
@@ -109,7 +109,7 @@ pub fn canonical_equal(a: &Value, b: &Value) -> bool {
 /// potentially untrusted JSON.
 ///
 /// Only **top-level** fields are removed. Nested-field removal is not supported
-/// and not required by any normative APL specification section.
+/// and not needed by this crate.
 ///
 /// # Arguments
 ///
@@ -120,7 +120,7 @@ pub fn canonical_equal(a: &Value, b: &Value) -> bool {
 /// # Examples
 ///
 /// ```rust
-/// use apl_core::core::jcs::canonical_equal_after_strip;
+/// use apl_protocol_core::core::jcs::canonical_equal_after_strip;
 /// use serde_json::json;
 ///
 /// let a = json!({"runner_id": "x", "grader_id": "g", "other": 1});
@@ -158,15 +158,14 @@ pub fn canonical_equal_after_strip(a: &Value, b: &Value, fields: &[&str]) -> boo
 
 /// SHA-256 of the JCS-canonical bytes of `v`, as a validated [`struct@Hash`].
 ///
-/// This is the canonical-identity computation mandated by `apl-spec.md §4.3`:
-/// "canonical identity MUST be computed as SHA-256 of the JCS-canonicalized
-/// JSON bytes". Used by resolver-side integrity checks (`apl-spec.md §9.5`):
+/// This is the canonical-identity computation of this crate:
+/// an artifact is hashed with SHA-256 after JCS canonicalization. Used by resolver-side integrity checks:
 /// the hash of a resolved frame MUST match `frame_ref.hash`.
 ///
 /// # Examples
 ///
 /// ```rust
-/// use apl_core::core::jcs::canonical_hash;
+/// use apl_protocol_core::core::jcs::canonical_hash;
 /// use serde_json::json;
 ///
 /// // Key order does not affect the hash.

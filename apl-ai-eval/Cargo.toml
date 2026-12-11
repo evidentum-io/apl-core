@@ -1,19 +1,23 @@
 [package]
 name = "apl-ai-eval"
-version = "1.0.2"
+version = "2.0.0"
 edition = "2021"
 rust-version = "1.92.0"
 license = "Apache-2.0"
 description = "AI-Eval vertical profile for APL Protocol (reference implementation of APL/AI-Eval v1.0)"
 repository = "https://github.com/evidentum-io/apl-core"
+homepage = "https://apl-protocol.org"
+documentation = "https://docs.rs/apl-ai-eval"
+readme = "README.md"
 keywords = ["apl", "ai-eval", "verification", "profile"]
 categories = ["cryptography"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE"]
 
 [lints.rust]
 unsafe_code = "deny"
 
 [dependencies]
-apl-core = { path = ".." }
+apl-protocol-core = { path = "..", version = "0.22.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 

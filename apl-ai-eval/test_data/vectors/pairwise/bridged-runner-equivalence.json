@@ -1,7 +1,7 @@
 {
   "name": "bridged-runner-equivalence",
   "description": "Two AI-Eval receipts with different runner_ids but the same grader_id, benchmark, and scope. A runner-equivalence bridge licenses the comparison. Expected: bridged-comparable.",
-  "source": "apl-ai-eval-profile.md §7.4 — runner-equivalence bridge",
+  "source": "fabricated — AI-Eval runner-equivalence bridge vector",
   "left": {
     "metadata_apl": {
       "version": "1.0",

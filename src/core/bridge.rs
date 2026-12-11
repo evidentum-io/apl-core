@@ -1,14 +1,15 @@
-//! APL Bridge parsing and typing rules per `apl-spec.md §7`.
+//! APL Bridge parsing and typing rules.
 //!
 //! A [`Bridge`] describes when claims from two frames MAY be compared. Core
-//! bridge validity covers the mandatory fields and typing rules in `§7.2`–`§7.3`.
+//! bridge validity covers the mandatory fields and typing rules.
 //! Profile-level applicability (e.g. AI-Eval `bridge_kind` semantics) is layered
-//! on top in AI-EVAL-BRIDGE-1.
+//! on top by the AI-Eval profile.
 //!
-//! # Critical Invariant (`apl-spec.md §7.4`)
+//! # Directionality
 //!
 //! A Bridge is **directional** — it licenses `source_frame → target_frame`
-//! comparison only. Bilateral comparison requires two bridges.
+//! comparison only. Reversing the direction requires a bridge applicable to that
+//! direction.
 
 use std::collections::HashSet;
 
@@ -17,7 +18,7 @@ use serde_json::Value;
 use crate::core::hash::{Hash, Reference};
 use crate::core::jcs::canonical_hash;
 
-/// An APL Bridge per `apl-spec.md §7`.
+/// An APL Bridge.
 ///
 /// Stores the parsed typed fields plus the original JSON value in [`Bridge::raw`]
 /// for canonical-hash recomputation and profile-level extension access (e.g.
@@ -25,29 +26,29 @@ use crate::core::jcs::canonical_hash;
 ///
 /// # Directionality
 ///
-/// A bridge licenses `source_frame → target_frame` comparison only. Bilateral
-/// comparison requires two bridges (`apl-spec.md §7.4`).
+/// A bridge licenses `source_frame → target_frame` comparison only. Reversing the
+/// direction requires a bridge applicable to that direction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bridge {
     /// Bridge schema version. MUST be `"1.0"` for this implementation.
     pub version: String,
-    /// Reference to the source frame (`apl-spec.md §7.2`). REQUIRED.
+    /// Reference to the source frame. REQUIRED.
     pub source_frame: Reference,
-    /// Reference to the target frame (`apl-spec.md §7.2`). REQUIRED.
+    /// Reference to the target frame. REQUIRED.
     pub target_frame: Reference,
-    /// Scope of comparison (`apl-spec.md §7.2`, `§7.3`). REQUIRED.
+    /// Scope of comparison. REQUIRED.
     pub comparison_scope: ComparisonScope,
-    /// `assumptions` MUST be present. MAY be an empty array (`§7.3`).
+    /// `assumptions` MUST be present. MAY be an empty array.
     pub assumptions: Vec<String>,
     /// `losses` MUST be present. MAY be an empty array, but empty MUST NOT
-    /// mean "unknown" (`§7.3`). `apl-core` stores empty as `Vec::new()`.
+    /// mean "unknown". `apl-protocol-core` stores empty as `Vec::new()`.
     pub losses: Vec<String>,
     /// Original JSON for canonical-hash recomputation and profile-level
     /// access (e.g. AI-Eval reads `bridge.raw["bridge_kind"]`).
     pub raw: Value,
 }
 
-/// `comparison_scope` per `apl-spec.md §7.3`.
+/// `comparison_scope`.
 ///
 /// Describes which aspects of the source and target frames are being compared
 /// and what the semantic relation between them is.
@@ -63,7 +64,7 @@ pub struct ComparisonScope {
 
 /// Errors that can arise when parsing a [`Bridge`] from JSON.
 ///
-/// Each variant maps to a specific validation rule in `apl-spec.md §7.3`.
+/// Each variant maps to a specific validation rule of [`Bridge::parse`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BridgeParseError {
     /// The root JSON value is not an object.
@@ -123,9 +124,9 @@ pub enum BridgeParseError {
 impl Bridge {
     /// Parse a JSON value into a [`Bridge`].
     ///
-    /// Enforces all typing rules in `apl-spec.md §7.3`. Does NOT enforce
+    /// Enforces all typing rules of a bridge. Does NOT enforce
     /// frame-match, scope-match, or profile-applicability — those live in
-    /// RELATION-1 and AI-EVAL-BRIDGE-1.
+    /// `evaluate_relation` and the AI-Eval profile.
     ///
     /// # Errors
     ///
@@ -135,7 +136,7 @@ impl Bridge {
     /// # Examples
     ///
     /// ```
-    /// use apl_core::core::bridge::Bridge;
+    /// use apl_protocol_core::core::bridge::Bridge;
     /// use serde_json::json;
     ///
     /// fn h(v: u8) -> String {
@@ -213,12 +214,12 @@ impl Bridge {
 
     /// SHA-256 of the JCS-canonical bytes of the original JSON value.
     ///
-    /// Deterministic and key-order-independent per `apl-spec.md §4.3`.
+    /// Deterministic and key-order-independent.
     ///
     /// # Examples
     ///
     /// ```
-    /// use apl_core::core::bridge::Bridge;
+    /// use apl_protocol_core::core::bridge::Bridge;
     /// use serde_json::json;
     ///
     /// fn h(v: u8) -> String {
@@ -307,7 +308,7 @@ fn parse_unique_nonempty_string_array(
     Ok(out)
 }
 
-/// Parse an array of unique non-empty strings that MAY be empty (`§7.3`).
+/// Parse an array of unique non-empty strings that MAY be empty.
 ///
 /// Used for `assumptions` and `losses` which MUST be present but MAY be empty
 /// arrays. Individual entries, if present, MUST be non-empty and unique.

@@ -1,7 +1,7 @@
 {
   "name": "incomparable-no-bridge",
-  "description": "The Two MMLU Scores — canonical adversarial demo from apl-adversarial-demo.md. Observation A used lm-eval-harness@0.4.2 + exact-match-v1 on mmlu/dev; Observation B used custom-runner@2.1 + llm-judge-v3 on mmlu/test-lite. Both are core-valid individually. Without a bridge they are incomparable.",
-  "source": "apl-adversarial-demo.md",
+  "description": "Two observations under two different frames, with no bridge supplied or referenced. The first frame has procedure benchmark-run/lm-eval-harness@0.4.2 and scope mmlu/dev; the second has procedure benchmark-run/custom-runner@2.1+llm-judge-v3 and scope mmlu/test-lite. Both are core-valid individually. Without a bridge they are incomparable.",
+  "source": "fabricated — two receipts under different frames, no bridge",
   "left": {
     "metadata_apl": {
       "version": "1.0",

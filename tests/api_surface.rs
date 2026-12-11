@@ -1,6 +1,6 @@
-//! Compile-time and runtime API surface tests per the API-1 spec.
+//! Compile-time and runtime API surface tests for the public prelude.
 
-use apl_core::prelude::*;
+use apl_protocol_core::prelude::*;
 
 #[test]
 fn prelude_exports_exist() {
@@ -17,9 +17,9 @@ fn prelude_exports_exist() {
 
 #[test]
 fn version_constants() {
-    assert!(!apl_core::VERSION.is_empty());
-    assert_eq!(apl_core::PROTOCOL_VERSION, "1.0");
-    assert_eq!(apl_core::ARTIFACT_VERSION, "1.0");
+    assert!(!apl_protocol_core::VERSION.is_empty());
+    assert_eq!(apl_protocol_core::PROTOCOL_VERSION, "1.0");
+    assert_eq!(apl_protocol_core::ARTIFACT_VERSION, "1.0");
 }
 
 #[test]
@@ -57,8 +57,8 @@ fn in_memory_resolvers_are_usable() {
 
 #[test]
 fn diagnostic_alias_works() {
-    // AC1: Diagnostic is accessible from the prelude.
-    let d: Diagnostic = apl_core::diagnostics::APL_VALID;
+    // Diagnostic is accessible from the prelude.
+    let d: Diagnostic = apl_protocol_core::diagnostics::APL_VALID;
     assert_eq!(d.as_str(), "apl-valid");
 }
 
@@ -78,11 +78,11 @@ fn output_types_in_prelude() {
         diagnostics: vec![],
     };
     let _po = PairwiseOutput {
-        left: apl_core::SideCore {
+        left: apl_protocol_core::SideCore {
             core_outcome: CoreOutcome::AplValid,
             failure_classes: vec![],
         },
-        right: apl_core::SideCore {
+        right: apl_protocol_core::SideCore {
             core_outcome: CoreOutcome::AplValid,
             failure_classes: vec![],
         },
@@ -103,19 +103,10 @@ fn relation_query_in_prelude() {
 }
 
 #[test]
-fn no_ed25519_or_io_types_in_apl_core() {
-    // These names MUST NOT be re-exported from apl-core.
-    // The test is structural: if someone accidentally adds such a re-export,
-    // the compile-time name resolution above will fail.
-    //
-    // Actual absence is enforced by the explicit re-export list in lib.rs
-    // (no wildcard re-exports from atl-core or any I/O crate).
-    let _ = (); // placeholder — the compile-time guarantee is the test
-}
-
-#[test]
 fn artifact_version_one_zero_accepted_and_legacy_zero_one_rejected() {
-    use apl_core::{BridgeParseError, ClaimParseError, FrameParseError, TransformationParseError};
+    use apl_protocol_core::{
+        BridgeParseError, ClaimParseError, FrameParseError, TransformationParseError,
+    };
     use serde_json::json;
 
     let h = format!("sha256:{}", "a".repeat(64));

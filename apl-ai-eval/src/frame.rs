@@ -1,14 +1,14 @@
-//! AI-Eval frame profile checks per apl-ai-eval-profile.md §5, §8.
+//! AI-Eval frame profile checks per the APL/AI-Eval profile.
 
 use serde_json::Value;
 
-use apl_core::core::frame::{Frame, StringOrObject};
-use apl_core::diagnostics::{
+use apl_protocol_core::core::frame::{Frame, StringOrObject};
+use apl_protocol_core::diagnostics::{
     DiagnosticCode, APL_FRAME_ASPECT_INVALID, APL_FRAME_EXCLUSIONS_INVALID,
     APL_FRAME_KERNEL_MISSING, APL_FRAME_SCOPE_OR_RESOLUTION_MISSING,
 };
-use apl_core::profile::trait_def::{ProfileCheckResult, ProfileFailure};
-use apl_core::FailureClass;
+use apl_protocol_core::profile::trait_def::{ProfileCheckResult, ProfileFailure};
+use apl_protocol_core::FailureClass;
 
 use crate::profile::{AI_EVAL_ALLOWED_ASPECTS, AI_EVAL_REQUIRED_EXCLUSIONS};
 
@@ -16,13 +16,13 @@ use crate::profile::{AI_EVAL_ALLOWED_ASPECTS, AI_EVAL_REQUIRED_EXCLUSIONS};
 // Public API
 // ---------------------------------------------------------------------------
 
-/// Check frame-level AI-Eval profile invariants (apl-ai-eval-profile.md §5, §8).
+/// Check frame-level AI-Eval profile invariants (the APL/AI-Eval profile).
 ///
 /// # Errors
 ///
 /// Returns `Err(ProfileFailure)` if any frame-level invariant is violated.
 pub fn check_frame(frame: &Frame) -> ProfileCheckResult {
-    // §5.2 — procedure MUST be an object with non-empty runner_id + grader_id.
+    // procedure MUST be an object with non-empty runner_id + grader_id.
     let proc_obj = match &frame.procedure {
         Some(StringOrObject::Object(m)) => m,
         _ => {
@@ -35,7 +35,7 @@ pub fn check_frame(frame: &Frame) -> ProfileCheckResult {
     require_non_empty_string(proc_obj, "runner_id", APL_FRAME_KERNEL_MISSING)?;
     require_non_empty_string(proc_obj, "grader_id", APL_FRAME_KERNEL_MISSING)?;
 
-    // §5.3 — scope MUST be an object with benchmark_id, benchmark_variant, dataset_split.
+    // scope MUST be an object with benchmark_id, benchmark_variant, dataset_split.
     let scope_obj = match &frame.scope {
         Some(StringOrObject::Object(m)) => m,
         _ => {
@@ -49,14 +49,14 @@ pub fn check_frame(frame: &Frame) -> ProfileCheckResult {
     require_non_empty_string(scope_obj, "benchmark_variant", APL_FRAME_KERNEL_MISSING)?;
     require_non_empty_string(scope_obj, "dataset_split", APL_FRAME_KERNEL_MISSING)?;
 
-    // §5.4 — aspect cardinality: exactly one element required.
+    // aspect cardinality: exactly one element required.
     if frame.aspect.len() != 1 {
         return Err(profile_err(
             FailureClass::FrameFailure,
             vec![APL_FRAME_ASPECT_INVALID],
         ));
     }
-    // §5.4 — allowed aspect values.
+    // allowed aspect values.
     let aspect = frame.aspect[0].as_str();
     if !AI_EVAL_ALLOWED_ASPECTS.contains(&aspect) {
         return Err(profile_err(
@@ -65,7 +65,7 @@ pub fn check_frame(frame: &Frame) -> ProfileCheckResult {
         ));
     }
 
-    // §5.5 — required exclusion markers must all be present.
+    // required exclusion markers must all be present.
     for marker in AI_EVAL_REQUIRED_EXCLUSIONS {
         if !frame.exclusions.iter().any(|e| e == *marker) {
             return Err(profile_err(
@@ -113,13 +113,13 @@ fn profile_err(failure_class: FailureClass, diagnostics: Vec<DiagnosticCode>) ->
 #[cfg(test)]
 mod frame_tests {
     use crate::profile::AiEvalProfile;
-    use apl_core::core::frame::Frame;
-    use apl_core::diagnostics::{
+    use apl_protocol_core::core::frame::Frame;
+    use apl_protocol_core::diagnostics::{
         APL_FRAME_ASPECT_INVALID, APL_FRAME_EXCLUSIONS_INVALID, APL_FRAME_KERNEL_MISSING,
         APL_FRAME_SCOPE_OR_RESOLUTION_MISSING,
     };
-    use apl_core::profile::trait_def::Profile;
-    use apl_core::FailureClass;
+    use apl_protocol_core::profile::trait_def::Profile;
+    use apl_protocol_core::FailureClass;
     use serde_json::json;
 
     fn valid_ai_eval_frame() -> Frame {
@@ -148,13 +148,13 @@ mod frame_tests {
         Frame::parse(&v).expect("valid frame fixture")
     }
 
-    // AC14 partial: MMLU reference frame accepted.
+    // MMLU reference frame accepted.
     #[test]
     fn accepts_reference_mmlu_frame() {
         assert!(AiEvalProfile.check_frame(&valid_ai_eval_frame()).is_ok());
     }
 
-    // AC10: procedure not object → FrameFailure.
+    // procedure not object → FrameFailure.
     #[test]
     fn rejects_procedure_not_object() {
         let v = json!({
@@ -180,7 +180,7 @@ mod frame_tests {
         assert!(err.diagnostics.contains(&APL_FRAME_KERNEL_MISSING));
     }
 
-    // AC10: procedure missing runner_id → FrameFailure + AplFrameKernelMissing.
+    // procedure missing runner_id → FrameFailure + AplFrameKernelMissing.
     #[test]
     fn rejects_procedure_missing_runner_id() {
         let v = json!({
@@ -205,7 +205,7 @@ mod frame_tests {
         assert!(err.diagnostics.contains(&APL_FRAME_KERNEL_MISSING));
     }
 
-    // AC10: procedure missing grader_id.
+    // procedure missing grader_id.
     #[test]
     fn rejects_procedure_missing_grader_id() {
         let v = json!({
@@ -255,7 +255,7 @@ mod frame_tests {
         assert!(err.diagnostics.contains(&APL_FRAME_KERNEL_MISSING));
     }
 
-    // AC11: missing required exclusion markers.
+    // missing required exclusion markers.
     #[test]
     fn rejects_missing_required_exclusion() {
         let v = json!({
@@ -277,7 +277,7 @@ mod frame_tests {
         assert!(err.diagnostics.contains(&APL_FRAME_EXCLUSIONS_INVALID));
     }
 
-    // AC11: all three exclusions present but none others needed.
+    // all three exclusions present but none others needed.
     #[test]
     fn accepts_all_three_required_exclusions_present() {
         assert!(AiEvalProfile.check_frame(&valid_ai_eval_frame()).is_ok());
@@ -435,15 +435,15 @@ mod frame_tests {
         assert!(err.diagnostics.contains(&APL_FRAME_KERNEL_MISSING));
     }
 
-    // §8.5 — reference frames for all four reference benchmark families.
+    // Reference frames for the reference benchmark families.
 
     #[test]
-    fn accepts_10_1_mmlu_dev_accuracy() {
+    fn accepts_mmlu_dev_accuracy() {
         assert!(AiEvalProfile.check_frame(&valid_ai_eval_frame()).is_ok());
     }
 
     #[test]
-    fn accepts_10_2_gpqa_diamond() {
+    fn accepts_gpqa_diamond() {
         let v = json!({
             "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
@@ -469,7 +469,7 @@ mod frame_tests {
     }
 
     #[test]
-    fn accepts_10_3_humaneval_pass_rate() {
+    fn accepts_humaneval_pass_rate() {
         let v = json!({
             "version": "1.0",
             "observer": { "id": "acme-eval-lab" },
@@ -495,7 +495,7 @@ mod frame_tests {
     }
 
     #[test]
-    fn accepts_10_4_agentbench_tool_success() {
+    fn accepts_agentbench_tool_success() {
         let v = json!({
             "version": "1.0",
             "observer": { "id": "acme-eval-lab" },

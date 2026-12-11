@@ -1,21 +1,20 @@
-//! APL Transformation parsing and typing rules per `apl-spec.md §8`.
+//! APL Transformation parsing and typing rules.
 //!
 //! A [`Transformation`] is a declared semantic effect of a conversion.
 //! Both [`Transformation::preserves`] and [`Transformation::losses`] MUST be
 //! explicitly present. Absence of `losses` MAY be encoded as an empty array but
-//! MUST NOT be interpreted as "unknown" (`apl-spec.md §8.3`,
-//! `apl-constitution.md §7`).
+//! MUST NOT be interpreted as "unknown".
 //!
 //! # Parsing
 //!
-//! [`Transformation::parse`] enforces the grammar from `§8.2`–`§8.3` and rejects
+//! [`Transformation::parse`] enforces the grammar and rejects
 //! any value that violates the typing rules.
 //!
 //! # Example
 //!
 //! ```
 //! use serde_json::json;
-//! use apl_core::core::transformation::Transformation;
+//! use apl_protocol_core::core::transformation::Transformation;
 //!
 //! let v = json!({
 //!     "version":   "1.0",
@@ -34,7 +33,7 @@ use serde_json::Value;
 
 use crate::core::{frame::StringOrObject, hash::Hash, jcs::canonical_hash};
 
-/// An APL Transformation per `apl-spec.md §8`.
+/// An APL Transformation.
 ///
 /// Holds the four mandatory fields plus the original [`serde_json::Value`].
 /// The raw value is retained for [`Transformation::canonical_hash`]
@@ -51,13 +50,13 @@ pub struct Transformation {
     pub version: String,
     /// Identifier or description of the conversion procedure.
     ///
-    /// Either a non-empty string or a non-empty object (`§8.2`).
+    /// Either a non-empty string or a non-empty object.
     pub procedure: StringOrObject,
     /// Properties that the transformation preserves. MUST be present; MAY be
-    /// empty (`§8.3`).
+    /// empty.
     pub preserves: Vec<String>,
     /// Properties that the transformation loses. MUST be present; MAY be empty
-    /// but MUST NOT mean "unknown" (`§8.3`).
+    /// but MUST NOT mean "unknown".
     pub losses: Vec<String>,
     /// Original JSON value, retained for hashing and profile inspection.
     pub raw: Value,
@@ -95,7 +94,8 @@ pub enum TransformationParseError {
 impl Transformation {
     /// Parse a JSON value into a [`Transformation`].
     ///
-    /// Enforces the full grammar from `apl-spec.md §8.2`–`§8.3`:
+    /// Enforces the following grammar (the uniqueness and non-emptiness of
+    /// `preserves` and `losses` entries are rules of this implementation):
     ///
     /// - `version` MUST equal `"1.0"`.
     /// - `procedure` MUST be a non-empty string or a non-empty object.
@@ -111,7 +111,7 @@ impl Transformation {
     ///
     /// ```
     /// use serde_json::json;
-    /// use apl_core::core::transformation::{Transformation, TransformationParseError};
+    /// use apl_protocol_core::core::transformation::{Transformation, TransformationParseError};
     ///
     /// let err = Transformation::parse(&json!("not-an-object")).unwrap_err();
     /// assert_eq!(err, TransformationParseError::TransformationNotObject);
@@ -174,7 +174,7 @@ impl Transformation {
     ///
     /// ```
     /// use serde_json::json;
-    /// use apl_core::core::transformation::Transformation;
+    /// use apl_protocol_core::core::transformation::Transformation;
     ///
     /// let v = json!({
     ///     "version": "1.0",
@@ -232,7 +232,7 @@ mod positive_tests {
         })
     }
 
-    /// AC1: accepts a minimal transformation with non-empty `procedure`, empty
+    /// accepts a minimal transformation with non-empty `procedure`, empty
     /// `preserves`, empty `losses`.
     #[test]
     fn accepts_minimal() {
@@ -241,14 +241,14 @@ mod positive_tests {
         assert!(matches!(t.procedure, StringOrObject::String(_)));
     }
 
-    /// AC7/AC8: accepts `procedure` as non-empty string.
+    /// accepts `procedure` as non-empty string.
     #[test]
     fn accepts_string_procedure() {
         let t = Transformation::parse(&minimal()).unwrap();
         assert!(matches!(t.procedure, StringOrObject::String(ref s) if !s.is_empty()));
     }
 
-    /// AC8: accepts `procedure` as non-empty object.
+    /// accepts `procedure` as non-empty object.
     #[test]
     fn accepts_object_procedure() {
         let mut v = minimal();
@@ -268,7 +268,7 @@ mod positive_tests {
         assert_eq!(t.losses.len(), 2);
     }
 
-    /// AC12: `canonical_hash` is deterministic for identical inputs.
+    /// `canonical_hash` is deterministic for identical inputs.
     #[test]
     fn hash_is_deterministic() {
         let a = Transformation::parse(&minimal()).unwrap();
@@ -276,7 +276,7 @@ mod positive_tests {
         assert_eq!(a.canonical_hash(), b.canonical_hash());
     }
 
-    /// AC12: hash is key-order-independent (JCS normalises key order).
+    /// hash is key-order-independent (JCS normalises key order).
     #[test]
     fn hash_is_key_order_independent() {
         let ordered = json!({
@@ -312,7 +312,7 @@ mod negative_tests {
         })
     }
 
-    /// AC2: rejects non-object input.
+    /// rejects non-object input.
     #[test]
     fn non_object() {
         assert_eq!(
@@ -321,7 +321,7 @@ mod negative_tests {
         );
     }
 
-    /// AC3: rejects missing `version`.
+    /// rejects missing `version`.
     #[test]
     fn version_missing() {
         let mut v = base();
@@ -332,7 +332,7 @@ mod negative_tests {
         );
     }
 
-    /// AC3: rejects unsupported `version`.
+    /// rejects unsupported `version`.
     #[test]
     fn version_wrong() {
         let mut v = base();
@@ -343,7 +343,7 @@ mod negative_tests {
         );
     }
 
-    /// AC4: rejects missing `procedure`.
+    /// rejects missing `procedure`.
     #[test]
     fn procedure_missing() {
         let mut v = base();
@@ -354,7 +354,7 @@ mod negative_tests {
         );
     }
 
-    /// AC5: rejects empty-string `procedure`.
+    /// rejects empty-string `procedure`.
     #[test]
     fn procedure_empty_string() {
         let mut v = base();
@@ -365,7 +365,7 @@ mod negative_tests {
         );
     }
 
-    /// AC6: rejects empty-object `procedure`.
+    /// rejects empty-object `procedure`.
     #[test]
     fn procedure_empty_object() {
         let mut v = base();
@@ -376,7 +376,7 @@ mod negative_tests {
         );
     }
 
-    /// AC9: rejects missing `preserves`.
+    /// rejects missing `preserves`.
     #[test]
     fn preserves_missing() {
         let mut v = base();
@@ -387,7 +387,7 @@ mod negative_tests {
         );
     }
 
-    /// AC10: rejects missing `losses`.
+    /// rejects missing `losses`.
     #[test]
     fn losses_missing() {
         let mut v = base();
@@ -398,7 +398,7 @@ mod negative_tests {
         );
     }
 
-    /// AC11: rejects duplicate entries in `preserves`.
+    /// rejects duplicate entries in `preserves`.
     #[test]
     fn preserves_duplicate() {
         let mut v = base();
@@ -409,7 +409,7 @@ mod negative_tests {
         );
     }
 
-    /// AC11: rejects duplicate entries in `losses`.
+    /// rejects duplicate entries in `losses`.
     #[test]
     fn losses_duplicate() {
         let mut v = base();
@@ -420,7 +420,7 @@ mod negative_tests {
         );
     }
 
-    /// AC11: rejects empty-string entry in `losses`.
+    /// rejects empty-string entry in `losses`.
     #[test]
     fn losses_contains_empty_string() {
         let mut v = base();

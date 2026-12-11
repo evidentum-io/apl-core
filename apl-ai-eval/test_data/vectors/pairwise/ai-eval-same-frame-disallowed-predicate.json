@@ -1,6 +1,6 @@
 {
   "name": "ai-eval-same-frame-disallowed-predicate",
-  "description": "Two AI-Eval receipts sharing one frame. The query.predicate is 'count' which is not 'score' — violating the AI-Eval pairwise gate rule at apl-ai-eval-profile.md §7.1. Expected: incomparable with apl-ai-eval-predicate-invalid diagnostic.",
+  "description": "Two AI-Eval receipts sharing one frame. Both claims carry predicate 'score' while query.predicate is 'count'. The predicate precondition of pairwise evaluation fails before the profile pairwise gate runs. Expected: relation-not-evaluated with apl-relation-query-predicate-mismatch diagnostic; apl-ai-eval-predicate-invalid does not appear.",
   "source": "fabricated — two AI-Eval receipts sharing one frame; query.predicate = 'count' under AI-Eval profile",
   "left": {
     "metadata_apl": {

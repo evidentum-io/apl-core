@@ -1,4 +1,4 @@
-//! 14-step single-receipt verification algorithm per `apl-spec.md §11`.
+//! Single-receipt verification algorithm.
 //!
 //! The entry point is [`verify_receipt`], which takes opaque carrier bytes, a
 //! [`CarrierVerifier`], a [`FrameResolver`], a [`BridgeResolver`], and an
@@ -15,7 +15,7 @@
 //! `(VerifierOutput, Option<VerifiedReceipt>)`. All state is function-local;
 //! no mutable globals, no I/O.
 //!
-//! # Early-Abort Rule (`apl-spec.md §15.1`)
+//! # Early-Abort Rule
 //!
 //! If the carrier is invalid, the verifier MUST return `apl-invalid` with
 //! [`FailureClass::CarrierFailure`] and MUST NOT continue APL validation.
@@ -31,24 +31,24 @@ use crate::diagnostics::{self as D, DiagnosticCode};
 use crate::failure::FailureClass;
 use crate::profile::trait_def::Profile;
 
-/// Verify a single APL Receipt per `apl-spec.md §11`.
+/// Verify a single APL Receipt.
 ///
-/// Executes all 14 normative steps in order. The function is pure with respect
+/// Executes the verification checks in order. The function is pure with respect
 /// to its inputs and performs no I/O.
 ///
 /// # Arguments
 ///
-/// * `receipt_bytes` — opaque carrier-encoded bytes. apl-core does not
+/// * `receipt_bytes` — opaque carrier-encoded bytes. apl-protocol-core does not
 ///   interpret them; the bytes are forwarded to `carrier.verify_carrier`.
-/// * `carrier` — carrier verifier per `§15.1`. Caller-supplied.
-/// * `frames` — frame resolver per `§9.5`, `§16.2`.
-/// * `bridges` — bridge resolver per `apl-relation-spec.md §5`. Not used by
+/// * `carrier` — carrier verifier. Caller-supplied.
+/// * `frames` — frame resolver.
+/// * `bridges` — bridge resolver used by pairwise evaluation. Not used by
 ///   single-receipt verification itself; retained in the signature for
-///   symmetry with the pairwise API (RELATION-1) and so callers can thread a
+///   symmetry with the pairwise API (`evaluate_relation`) and so callers can thread a
 ///   single set of resolvers through both APIs.
 /// * `profile` — optional vertical profile. If `Some`, its `check_claim`,
 ///   `check_frame`, and `cross_check` hooks are invoked after core checks
-///   succeed (between steps 8 and 9).
+///   succeed (after the aspect-linkage check, before the core outcome is decided).
 ///
 /// # Returns
 ///
@@ -73,7 +73,7 @@ pub fn verify_receipt(
 
     let token = if output.core_outcome == CoreOutcome::AplValid {
         // Both claim and frame are guaranteed Some when core_outcome is AplValid:
-        // the 14-step algorithm only reaches step 10 after claim and frame have
+        // the algorithm reaches the core outcome only after claim and frame have
         // both been successfully parsed.
         claim_opt
             .zip(frame_opt)
@@ -261,13 +261,13 @@ fn map_frame_parse_error(e: FrameParseError) -> (FailureClass, Vec<DiagnosticCod
 }
 
 // ---------------------------------------------------------------------------
-// pub(crate) helper for RELATION-1
+// pub(crate) helper for `evaluate_relation`
 // ---------------------------------------------------------------------------
 
-/// Run the full 14-step verification and return the parsed `Claim` and
+/// Run the full verification and return the parsed `Claim` and
 /// resolved `Frame` alongside the `VerifierOutput`.
 ///
-/// Used by RELATION-1 (`evaluate_relation`) so that the pairwise algorithm
+/// Used by `evaluate_relation` (`evaluate_relation`) so that the pairwise algorithm
 /// can obtain both the `Claim` and the `Frame` in a single pass without
 /// calling the carrier twice or re-resolving the frame separately.
 ///
@@ -286,7 +286,7 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
 ) -> (VerifierOutput, Option<Claim>, Option<Frame>) {
     let mut diagnostics: Vec<DiagnosticCode> = Vec::new();
 
-    // STEP 1 — carrier
+    // Carrier
     let carrier_result = carrier.verify_carrier(receipt_bytes);
     let metadata = match carrier_result {
         CarrierOutcome::Invalid { .. } => {
@@ -305,7 +305,7 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
         }
     };
 
-    // STEP 2 — extract metadata.apl
+    // Extract metadata.apl
     let apl_v = match metadata.as_object().and_then(|m| m.get("apl")) {
         Some(v) => v.clone(),
         None => {
@@ -322,7 +322,7 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
     };
     diagnostics.push(D::APL_PRESENT);
 
-    // STEPS 3+4 — claim structure
+    // Claim structure
     let claim = match Claim::parse(&apl_v) {
         Ok(c) => c,
         Err(e) => {
@@ -336,7 +336,7 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
     };
     diagnostics.push(D::APL_FRAME_BOUND);
 
-    // STEP 5 — resolve frame
+    // Resolve frame
     let frame_value = match frames.resolve(&claim.frame_ref.hash) {
         FrameResolution::Found(v) => v,
         FrameResolution::NotFound => {
@@ -363,7 +363,7 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
         }
     };
 
-    // STEP 6 — hash match
+    // Hash match
     let actual = canonical_hash(&frame_value);
     if actual != claim.frame_ref.hash {
         return (
@@ -377,7 +377,7 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
         );
     }
 
-    // STEP 7 — parse frame
+    // Parse frame
     let frame = match Frame::parse(&frame_value) {
         Ok(f) => f,
         Err(e) => {
@@ -390,7 +390,7 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
         }
     };
 
-    // STEP 8 — aspect linkage
+    // Aspect linkage
     for aspect in &claim.claim.aspect_refs {
         if !frame.has_aspect(aspect) {
             return (
@@ -430,19 +430,19 @@ pub(crate) fn verify_receipt_with_claim_and_frame(
         }
     }
 
-    // STEP 9 — relation-layer structural conformance (already in Claim::parse)
+    // Relation-layer structural conformance (already in Claim::parse)
 
-    // STEP 10 — core outcome
+    // Core outcome
     diagnostics.push(D::APL_VALID);
 
-    // STEP 11 — cross-frame detection
+    // Cross-frame detection
     if claim.is_cross_frame() {
         diagnostics.push(D::CROSS_FRAME);
     } else {
         diagnostics.push(D::SAME_FRAME);
     }
 
-    // STEP 13 — transformation declaration
+    // Transformation declaration
     if claim.transformation_refs.is_some() {
         diagnostics.push(D::TRANSFORMATION_DECLARED);
     } else {
@@ -518,10 +518,10 @@ mod tests {
         })
     }
 
-    // ---- AC1: carrier failure early-aborts ----
+    // ---- carrier failure early-aborts ----
 
     #[test]
-    fn ac1_step1_carrier_invalid_returns_carrier_failure() {
+    fn carrier_invalid_returns_carrier_failure() {
         let carrier = stub_invalid();
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
@@ -536,10 +536,10 @@ mod tests {
         assert!(!out.diagnostics.contains(&diag::APL_PRESENT));
     }
 
-    // ---- AC2: metadata.apl missing ----
+    // ---- metadata.apl missing ----
 
     #[test]
-    fn ac2_step2_metadata_apl_missing() {
+    fn metadata_apl_missing() {
         let carrier = stub_valid(json!({}));
         let frames = InMemoryFrameResolver::new();
         let bridges = InMemoryBridgeResolver::new();
@@ -554,10 +554,10 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::APL_MISSING));
     }
 
-    // ---- AC3: frame_ref missing ----
+    // ---- frame_ref missing ----
 
     #[test]
-    fn ac3_step3_missing_frame_ref() {
+    fn missing_frame_ref() {
         let apl = json!({
             "version": "1.0",
             "claim": {
@@ -579,10 +579,10 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::APL_FRAME_REF_INVALID));
     }
 
-    // ---- AC4: frame not resolved ----
+    // ---- frame not resolved ----
 
     #[test]
-    fn ac4_step5_frame_not_found() {
+    fn frame_not_found() {
         let apl = json!({
             "version": "1.0",
             "claim": {
@@ -606,10 +606,10 @@ mod tests {
         assert!(!out.diagnostics.contains(&diag::APL_FRAME_UNRESOLVED));
     }
 
-    // ---- AC5: hash mismatch ----
+    // ---- hash mismatch ----
 
     #[test]
-    fn ac5_step6_hash_mismatch() {
+    fn hash_mismatch() {
         let mut frames = InMemoryFrameResolver::new();
         let v = valid_frame_value();
         let wrong_hash_str = h(0xaa);
@@ -634,10 +634,10 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::APL_FRAME_HASH_MISMATCH));
     }
 
-    // ---- AC6: frame kernel failure ----
+    // ---- frame kernel failure ----
 
     #[test]
-    fn ac6_step7_frame_kernel_missing_procedure_and_instrument() {
+    fn frame_kernel_missing_procedure_and_instrument() {
         let mut frames = InMemoryFrameResolver::new();
         let v = json!({
             "version": "1.0",
@@ -668,10 +668,10 @@ mod tests {
             .contains(&diag::APL_FRAME_PROCEDURE_OR_INSTRUMENT_MISSING));
     }
 
-    // ---- AC7: aspect linkage failure ----
+    // ---- aspect linkage failure ----
 
     #[test]
-    fn ac7_step8_aspect_ref_out_of_frame() {
+    fn aspect_ref_out_of_frame() {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
 
@@ -695,10 +695,10 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::APL_ASPECT_REF_OUT_OF_FRAME));
     }
 
-    // ---- AC8: happy path ----
+    // ---- happy path ----
 
     #[test]
-    fn ac8_happy_path_apl_valid() {
+    fn happy_path_apl_valid() {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
 
@@ -736,10 +736,10 @@ mod tests {
         }
     }
 
-    // ---- AC9: cross-frame diagnostic ----
+    // ---- cross-frame diagnostic ----
 
     #[test]
-    fn ac9_cross_frame_diagnostic_when_related_frames_differs() {
+    fn cross_frame_diagnostic_when_related_frames_differs() {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let other = h(0x99);
@@ -762,10 +762,10 @@ mod tests {
         assert!(!out.diagnostics.contains(&diag::SAME_FRAME));
     }
 
-    // ---- AC10: transformation declared ----
+    // ---- transformation declared ----
 
     #[test]
-    fn ac10_transformation_declared_diagnostic() {
+    fn transformation_declared_diagnostic() {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
 
@@ -787,10 +787,10 @@ mod tests {
         assert!(!out.diagnostics.contains(&diag::TRANSFORMATION_MISSING));
     }
 
-    // ---- AC11: never panics ----
+    // ---- never panics ----
 
     #[test]
-    fn ac11_never_panics_on_garbage_metadata() {
+    fn never_panics_on_garbage_metadata() {
         let carrier = stub_valid(json!("scalar-value"));
         let (out, _token) = verify_receipt(
             b"any-bytes",
@@ -804,7 +804,7 @@ mod tests {
     }
 
     #[test]
-    fn ac11_never_panics_on_null_metadata() {
+    fn never_panics_on_null_metadata() {
         let carrier = stub_valid(json!(null));
         let (out, _token) = verify_receipt(
             &[],
@@ -817,7 +817,7 @@ mod tests {
     }
 
     #[test]
-    fn ac11_never_panics_on_empty_bytes() {
+    fn never_panics_on_empty_bytes() {
         let (out, _token) = verify_receipt(
             &[],
             &stub_invalid(),
@@ -828,10 +828,10 @@ mod tests {
         assert_eq!(out.core_outcome, CoreOutcome::AplInvalid);
     }
 
-    // ---- AC12: determinism ----
+    // ---- determinism ----
 
     #[test]
-    fn ac12_deterministic_output() {
+    fn deterministic_output() {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
@@ -853,10 +853,10 @@ mod tests {
         assert_eq!(o1, o2);
     }
 
-    // ---- AC13: diagnostic ordering ----
+    // ---- diagnostic ordering ----
 
     #[test]
-    fn ac13_diagnostic_ordering_on_happy_path() {
+    fn diagnostic_ordering_on_happy_path() {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let apl = json!({
@@ -883,10 +883,10 @@ mod tests {
         assert!(pos(diag::SAME_FRAME) < pos(diag::TRANSFORMATION_MISSING));
     }
 
-    // ---- AC14: profile hook failure preserves prior diagnostics ----
+    // ---- profile hook failure preserves prior diagnostics ----
 
     #[test]
-    fn ac14_profile_failure_preserves_prior_diagnostics() {
+    fn profile_failure_preserves_prior_diagnostics() {
         struct AlwaysFailClaim;
 
         impl Profile for AlwaysFailClaim {
@@ -935,10 +935,10 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::APL_FRAME_BOUND));
     }
 
-    // ---- AC15: cross_check invoked after both check_claim and check_frame pass ----
+    // ---- cross_check invoked after both check_claim and check_frame pass ----
 
     #[test]
-    fn ac15_profile_cross_check_invoked_and_fails() {
+    fn profile_cross_check_invoked_and_fails() {
         struct CrossOnlyReject;
 
         impl Profile for CrossOnlyReject {
@@ -982,10 +982,10 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::APL_FRAME_BOUND));
     }
 
-    // ---- AC16: short-circuit when check_claim fails ----
+    // ---- short-circuit when check_claim fails ----
 
     #[test]
-    fn ac16_check_claim_fails_short_circuits_remaining_hooks() {
+    fn check_claim_fails_short_circuits_remaining_hooks() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::Arc;
 
@@ -1059,7 +1059,7 @@ mod tests {
     }
 
     #[test]
-    fn ac16_check_frame_fails_short_circuits_cross_check() {
+    fn check_frame_fails_short_circuits_cross_check() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::Arc;
 
@@ -1119,10 +1119,10 @@ mod tests {
         );
     }
 
-    // ---- AC17: version missing yields AplVersionMissing ----
+    // ---- version missing yields AplVersionMissing ----
 
     #[test]
-    fn ac17_version_missing_yields_apl_version_missing() {
+    fn version_missing_yields_apl_version_missing() {
         let apl = json!({
             "claim": {
                 "kind": "observation",
@@ -1184,7 +1184,7 @@ mod tests {
         assert!(!out.diagnostics.contains(&diag::APL_FRAME_MISSING));
     }
 
-    // ---- verify_receipt with passing profile (covers closing `}` at line 175) --
+    // ---- verify_receipt with passing profile --
 
     #[test]
     fn verify_receipt_with_accepting_profile_yields_apl_valid() {
@@ -1223,7 +1223,7 @@ mod tests {
         assert!(out.failure_classes.is_empty());
     }
 
-    // ---- ClaimParseError coverage: every map_claim_parse_error arm ----
+    // ---- map_claim_parse_error: each ClaimParseError variant maps to its diagnostic ----
 
     fn minimal_claim_body() -> serde_json::Value {
         serde_json::json!({
@@ -1798,9 +1798,9 @@ mod tests {
             .contains(&diag::APL_TRANSFORMATION_REFS_INVALID));
     }
 
-    // ---- FrameParseError coverage: every map_frame_parse_error arm ----
+    // ---- map_frame_parse_error: each FrameParseError variant maps to its diagnostic ----
 
-    // Helper: insert a frame JSON using its canonical hash so step 6 (hash-match)
+    // Helper: insert a frame JSON using its canonical hash so the hash-match check
     // passes, then hand back the hash string for use in the claim's frame_ref.
     fn insert_frame_get_hash(frames: &mut InMemoryFrameResolver, v: serde_json::Value) -> String {
         frames.insert(v).to_string()
@@ -2202,14 +2202,12 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::APL_FRAME_BOUND));
     }
 
-    // ---- verify_receipt_with_claim_and_frame direct coverage ----------------
+    // ---- verify_receipt_with_claim_and_frame: claim and frame returned per outcome ----
     //
-    // The function duplicates the 14-step algorithm and is called by
-    // evaluate_relation on the Bytes path. The tests below drive it directly
-    // to cover every early-return branch (lines 399-545).
+    // Each early-abort outcome returns only the claim and frame produced before the abort.
 
     #[test]
-    fn wcf_step1_carrier_invalid_returns_none_claim_none_frame() {
+    fn wcf_carrier_invalid_returns_none_claim_none_frame() {
         let (out, claim, frame) = verify_receipt_with_claim_and_frame(
             &[],
             &stub_invalid(),
@@ -2224,7 +2222,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step2_metadata_apl_missing_returns_none_claim_none_frame() {
+    fn wcf_metadata_apl_missing_returns_none_claim_none_frame() {
         let (out, claim, frame) = verify_receipt_with_claim_and_frame(
             &[],
             &stub_valid(json!({})),
@@ -2239,7 +2237,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step3_claim_parse_failure_returns_none_claim_none_frame() {
+    fn wcf_claim_parse_failure_returns_none_claim_none_frame() {
         // Trigger ClaimParseError by omitting "frame_ref".
         let apl = json!({
             "version": "1.0",
@@ -2264,7 +2262,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step3_apl_present_but_not_object_emits_invalid_shape() {
+    fn wcf_apl_present_but_not_object_emits_invalid_shape() {
         // When metadata.apl is present but its value is not a JSON object,
         // Claim::parse returns MetadataAplInvalid → APL_INVALID_SHAPE, not APL_MISSING.
         let (out, claim, frame) = verify_receipt_with_claim_and_frame(
@@ -2288,7 +2286,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step5_frame_not_found_returns_some_claim_none_frame() {
+    fn wcf_frame_not_found_returns_some_claim_none_frame() {
         // Frame resolver returns NotFound → Some(claim) returned, frame is None.
         let apl = json!({
             "version": "1.0",
@@ -2316,7 +2314,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step5_resolver_error_returns_some_claim_none_frame() {
+    fn wcf_resolver_error_returns_some_claim_none_frame() {
         struct ErroringResolver;
         impl FrameResolver for ErroringResolver {
             fn resolve(&self, _: &crate::core::hash::Hash) -> FrameResolution {
@@ -2349,7 +2347,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step6_hash_mismatch_returns_some_claim_none_frame() {
+    fn wcf_hash_mismatch_returns_some_claim_none_frame() {
         let mut frames = InMemoryFrameResolver::new();
         let v = valid_frame_value();
         let wrong_hash_str = h(0x11);
@@ -2380,7 +2378,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step7_frame_kernel_failure_returns_some_claim_none_frame() {
+    fn wcf_frame_kernel_failure_returns_some_claim_none_frame() {
         let mut frames = InMemoryFrameResolver::new();
         // Frame missing both "procedure" and "instrument".
         let v = json!({
@@ -2416,7 +2414,7 @@ mod tests {
     }
 
     #[test]
-    fn wcf_step8_aspect_linkage_failure_returns_some_claim_some_frame() {
+    fn wcf_aspect_linkage_failure_returns_some_claim_some_frame() {
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
 
@@ -2598,8 +2596,7 @@ mod tests {
 
     #[test]
     fn wcf_profile_all_hooks_pass_yields_apl_valid() {
-        // All three profile hooks return Ok; the closing `}` of each
-        // `if let Err` block is executed (line 528 in wcf, etc.).
+        // All three profile hooks return Ok, so verification succeeds.
         struct AcceptAllWcf;
         impl Profile for AcceptAllWcf {
             fn id(&self) -> &'static str {
@@ -2635,7 +2632,7 @@ mod tests {
 
     #[test]
     fn wcf_happy_path_cross_frame_diagnostic() {
-        // cross-frame claim → CrossFrame diagnostic (line 537-538 in wcf).
+        // cross-frame claim → CrossFrame diagnostic.
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
         let other = h(0x55);
@@ -2665,7 +2662,7 @@ mod tests {
 
     #[test]
     fn wcf_happy_path_transformation_declared_diagnostic() {
-        // transformation_refs present → TransformationDeclared (line 545 in wcf).
+        // transformation_refs present → TransformationDeclared.
         let mut frames = InMemoryFrameResolver::new();
         let frame_hash = frames.insert(valid_frame_value());
 
@@ -2691,13 +2688,9 @@ mod tests {
         assert!(out.diagnostics.contains(&diag::TRANSFORMATION_DECLARED));
     }
 
-    // ---- map_claim_parse_error: MetadataAplMissing arm ----
+    // ---- map_claim_parse_error: MetadataAplMissing ----
     //
-    // Claim::parse never emits MetadataAplMissing (the absent-key case is caught
-    // by verify_receipt_with_claim_and_frame step 2 before Claim::parse is
-    // called).  The arm in map_claim_parse_error therefore cannot be reached via
-    // the normal verify path.  We call the helper directly so that the branch
-    // participates in coverage.
+    // A missing `metadata.apl` maps to the `apl-missing` diagnostic.
 
     #[test]
     fn map_claim_parse_error_metadata_apl_missing_maps_to_apl_missing() {
@@ -2707,11 +2700,9 @@ mod tests {
         assert!(diags.contains(&diag::FAILURE_CLAIM_STRUCTURE));
     }
 
-    // ---- Profile id() coverage for locally-defined test structs ----
+    // ---- Profile id() of locally-defined test profiles ----
     //
-    // The Profile implementations defined inside test functions below are
-    // only used as `&dyn Profile`.  Their id() method is called here through a
-    // standalone wrapper so that llvm-cov records the lines as executed.
+    // Each test profile reports its own identifier through `Profile::id`.
 
     #[test]
     fn profile_id_always_fail_claim_is_accessible() {
@@ -2746,11 +2737,11 @@ mod tests {
         assert_eq!(FrameRejectId.id(), "frame-reject");
     }
 
-    // ---- CountingProfile: check_frame and cross_check branches ----
+    // ---- CountingProfile: check_frame and cross_check hooks ----
     //
-    // The ac16 test makes check_claim always fail, so check_frame and
-    // cross_check are never reached.  The test below uses a profile whose
-    // check_claim passes, so both remaining hooks are exercised.
+    // When check_claim fails, check_frame and cross_check are not called.
+    // The test below uses a profile whose check_claim passes, so both
+    // remaining hooks are called.
 
     #[test]
     fn counting_profile_check_frame_and_cross_check_are_reachable() {
@@ -2820,7 +2811,7 @@ mod tests {
         );
     }
 
-    // ---- frame-fail-cross-count: id() coverage ----
+    // ---- frame-fail-cross-count: id() ----
 
     #[test]
     fn profile_id_frame_fail_cross_count_is_accessible() {
@@ -2837,9 +2828,9 @@ mod tests {
 
     // ---- wcf path: claim present as null and as array → ClaimInvalid ----
     //
-    // These exercise the verify_receipt_with_claim_and_frame path for the same
+    // These check that verify_receipt_with_claim_and_frame reports the same
     // ClaimInvalid error variant that claim_parse_error_claim_present_but_not_object
-    // covers via verify_receipt, ensuring both callers exercise that branch.
+    // checks via verify_receipt.
 
     #[test]
     fn wcf_claim_present_as_null_emits_apl_claim_invalid() {

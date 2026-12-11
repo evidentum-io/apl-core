@@ -1,6 +1,5 @@
 //! `FrameResolver` and `BridgeResolver` traits with in-memory default
-//! implementations per `apl-spec.md §9.5`, `§16.2`, and
-//! `apl-relation-spec.md §5`.
+//! implementations.
 //!
 //! # Design Overview
 //!
@@ -11,14 +10,14 @@
 //! |---------|---------|
 //! | `Found(value)` | Artifact located; caller MUST verify `canonical_hash(&value) == requested_hash` |
 //! | `NotFound` | No compatible source has this hash |
-//! | `ResolverError(msg)` | Infrastructure failure (per `§16.3`, NOT itself a core failure) |
+//! | `ResolverError(msg)` | Infrastructure failure (NOT itself a core failure) |
 //!
 //! # Security Note
 //!
 //! Resolver-returned JSON is **untrusted** until hash-matched. Any
 //! `FrameResolver::resolve` result might be a malicious document.
-//! CORE-VERIFY-1 MUST recompute `canonical_hash` and compare to the pinned hash
-//! before calling `Frame::parse`. This spec deliberately does NOT perform the
+//! `verify_receipt` MUST recompute `canonical_hash` and compare to the pinned hash
+//! before calling `Frame::parse`. This module deliberately does NOT perform the
 //! hash check inside the resolver — the resolver is an infrastructure layer; the
 //! verifier is the trust boundary.
 
@@ -37,18 +36,18 @@ pub enum FrameResolution {
     /// Frame was found. The value is the raw JSON the resolver returned.
     ///
     /// Caller MUST verify that `canonical_hash(&value) == requested_hash`
-    /// before accepting it (`apl-spec.md §9.5`).
+    /// before accepting it.
     Found(Value),
 
     /// No compatible source has this hash.
     ///
-    /// Per `§9.5`: if ALL compatible sources return `NotFound`, this is a
+    /// If ALL compatible sources return `NotFound`, this is a
     /// `FrameFailure`.
     NotFound,
 
     /// The resolver hit an infrastructure error.
     ///
-    /// Per `§16.3`, a transient registry failure is NOT in itself a core
+    /// A transient registry failure is NOT in itself a core
     /// failure — the caller decides whether any OTHER compatible source can
     /// still resolve the frame.
     ResolverError(String),
@@ -56,9 +55,9 @@ pub enum FrameResolution {
 
 // ── FrameResolver trait ──────────────────────────────────────────────────────
 
-/// Abstraction over frame lookup per `apl-spec.md §9.5`, `§16.2`.
+/// Abstraction over frame lookup.
 ///
-/// apl-core ships only the trait and [`InMemoryFrameResolver`]. Filesystem-
+/// apl-protocol-core ships only the trait and [`InMemoryFrameResolver`]. Filesystem-
 /// and network-backed implementations live in `apl-cli`.
 ///
 /// # Contract
@@ -95,9 +94,9 @@ pub enum BridgeResolution {
 
 // ── BridgeResolver trait ─────────────────────────────────────────────────────
 
-/// Abstraction over bridge lookup per `apl-relation-spec.md §5`.
+/// Abstraction over bridge lookup.
 ///
-/// Sources of bridge artifacts per `§5`:
+/// Sources of bridge artifacts:
 /// - `left_receipt.bridge_refs`
 /// - `right_receipt.bridge_refs`
 /// - supplied bridge artifacts
@@ -154,7 +153,7 @@ impl InMemoryFrameResolver {
     ///
     /// Intended **only** for negative-test construction — it allows storing a
     /// value under a hash that does NOT match the canonical hash of the value,
-    /// so callers can verify that CORE-VERIFY-1 correctly rejects mismatched
+    /// so callers can verify that `verify_receipt` correctly rejects mismatched
     /// content.
     pub fn insert_raw(&mut self, hash: Hash, value: Value) {
         self.store.insert(hash, value);
@@ -245,10 +244,6 @@ mod frame_resolver_tests {
     use super::*;
 
     /// Extracts the inner `Value` from `FrameResolution::Found`; panics otherwise.
-    ///
-    /// Using a named helper avoids `if let` / `match` arms in test bodies,
-    /// which prevents llvm-cov from flagging the unreachable else-branch as
-    /// uncovered lines in patch-coverage checks.
     #[track_caller]
     fn unwrap_frame_found(r: FrameResolution) -> Value {
         match r {
@@ -269,7 +264,7 @@ mod frame_resolver_tests {
         })
     }
 
-    /// AC4, AC6: `insert` returns the canonical hash; `resolve` returns `Found`.
+    /// `insert` returns the canonical hash; `resolve` returns `Found`.
     #[test]
     fn insert_and_resolve_roundtrip() {
         let mut r = InMemoryFrameResolver::new();
@@ -280,7 +275,7 @@ mod frame_resolver_tests {
         assert_eq!(unwrap_frame_found(r.resolve(&h)), v);
     }
 
-    /// AC5: `resolve` returns `NotFound` for an unknown hash.
+    /// `resolve` returns `NotFound` for an unknown hash.
     #[test]
     fn not_found_for_missing_hash() {
         let r = InMemoryFrameResolver::new();
@@ -288,7 +283,7 @@ mod frame_resolver_tests {
         assert!(matches!(r.resolve(&h), FrameResolution::NotFound));
     }
 
-    /// AC7: `insert_raw` stores under a mismatched hash; value returned verbatim.
+    /// `insert_raw` stores under a mismatched hash; value returned verbatim.
     #[test]
     fn insert_raw_allows_hash_mismatch() {
         let mut r = InMemoryFrameResolver::new();
@@ -302,7 +297,7 @@ mod frame_resolver_tests {
         assert!(matches!(r.resolve(&correct), FrameResolution::NotFound));
     }
 
-    /// AC9: `InMemoryFrameResolver` is usable as `Box<dyn FrameResolver>`.
+    /// `InMemoryFrameResolver` is usable as `Box<dyn FrameResolver>`.
     #[test]
     fn usable_as_dyn_trait_object() {
         let mut r = InMemoryFrameResolver::new();
@@ -312,7 +307,7 @@ mod frame_resolver_tests {
         assert!(matches!(boxed.resolve(&h), FrameResolution::Found(_)));
     }
 
-    /// AC10: Two different frames get distinct hashes and do not collide.
+    /// Two different frames get distinct hashes and do not collide.
     #[test]
     fn distinct_frames_get_distinct_hashes() {
         let mut r = InMemoryFrameResolver::new();
@@ -354,7 +349,7 @@ mod frame_resolver_tests {
     }
 
     /// `FrameResolution::ResolverError` variant is constructable, cloneable,
-    /// and debuggable — covers the derived impl branches for this variant.
+    /// and debuggable.
     #[test]
     fn frame_resolution_resolver_error_variant() {
         let e = FrameResolution::ResolverError("registry unreachable".into());
@@ -374,15 +369,14 @@ mod frame_resolver_tests {
         assert!(format!("{found:?}").contains("Found"));
     }
 
-    /// Exercises the panic arm of `unwrap_frame_found` — the `NotFound` branch
-    /// must be reachable for 100% branch coverage of the helper.
+    /// `unwrap_frame_found` panics when the resolution is `NotFound`.
     #[test]
     #[should_panic(expected = "expected Found")]
     fn unwrap_frame_found_panics_on_not_found() {
         unwrap_frame_found(FrameResolution::NotFound);
     }
 
-    /// Exercises the panic arm of `unwrap_frame_found` with a `ResolverError`.
+    /// `unwrap_frame_found` panics when the resolution is a `ResolverError`.
     #[test]
     #[should_panic(expected = "expected Found")]
     fn unwrap_frame_found_panics_on_resolver_error() {
@@ -405,7 +399,7 @@ mod bridge_resolver_tests {
         }
     }
 
-    /// AC8: `InMemoryBridgeResolver` behaves identically to the frame resolver.
+    /// `InMemoryBridgeResolver` behaves identically to the frame resolver.
     #[test]
     fn bridge_lookup_works() {
         let mut r = InMemoryBridgeResolver::new();
@@ -444,7 +438,7 @@ mod bridge_resolver_tests {
         assert!(matches!(r.resolve(&correct), BridgeResolution::NotFound));
     }
 
-    /// AC9: `InMemoryBridgeResolver` is usable as `Box<dyn BridgeResolver>`.
+    /// `InMemoryBridgeResolver` is usable as `Box<dyn BridgeResolver>`.
     #[test]
     fn usable_as_dyn_bridge_resolver() {
         let mut r = InMemoryBridgeResolver::new();
@@ -454,7 +448,7 @@ mod bridge_resolver_tests {
         assert_eq!(unwrap_bridge_found(boxed.resolve(&h)), v);
     }
 
-    /// AC10: Two different bridges get distinct hashes.
+    /// Two different bridges get distinct hashes.
     #[test]
     fn distinct_bridges_get_distinct_hashes() {
         let mut r = InMemoryBridgeResolver::new();
@@ -472,7 +466,7 @@ mod bridge_resolver_tests {
     }
 
     /// `BridgeResolution::ResolverError` variant is constructable, cloneable,
-    /// and debuggable — covers the derived impl branches for this variant.
+    /// and debuggable.
     #[test]
     fn bridge_resolution_resolver_error_variant() {
         let e = BridgeResolution::ResolverError("network timeout".into());
@@ -492,14 +486,14 @@ mod bridge_resolver_tests {
         assert!(format!("{found:?}").contains("Found"));
     }
 
-    /// Exercises the panic arm of `unwrap_bridge_found` — the `NotFound` branch.
+    /// `unwrap_bridge_found` panics when the resolution is `NotFound`.
     #[test]
     #[should_panic(expected = "expected Found")]
     fn unwrap_bridge_found_panics_on_not_found() {
         unwrap_bridge_found(BridgeResolution::NotFound);
     }
 
-    /// Exercises the panic arm of `unwrap_bridge_found` with a `ResolverError`.
+    /// `unwrap_bridge_found` panics when the resolution is a `ResolverError`.
     #[test]
     #[should_panic(expected = "expected Found")]
     fn unwrap_bridge_found_panics_on_resolver_error() {
