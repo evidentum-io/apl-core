@@ -1,6 +1,6 @@
 {
   "name": "invalid-claim-structure",
-  "description": "Receipt where claim.statement.predicate is absent — violates structural typing rule of the APL Claim typing rules. Core verifier must return apl-invalid + claim-structure-failure.",
+  "description": "Receipt where claim.statement.predicate is absent. Core verifier must return apl-invalid + claim-structure-failure.",
   "source": "fabricated — missing claim.statement.predicate",
   "metadata_apl": {
     "version": "1.0",
