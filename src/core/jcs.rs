@@ -2,7 +2,7 @@
 //!
 //! This module provides the four canonical-equality primitives required by the
 //! APL specification. All canonicalization is delegated to
-//! `atl_core::jcs::canonicalize`, which implements RFC 8785 (JSON
+//! `atl_core::canonicalize`, which implements RFC 8785 (JSON
 //! Canonicalization Scheme). `apl-core` does **not** re-implement JCS.
 //!
 //! # Functions
@@ -30,8 +30,8 @@ use crate::core::hash::Hash;
 /// Compute the JCS-canonical byte representation of a JSON value.
 ///
 /// This is the **single point of contact** between `apl-core` and
-/// `atl_core::jcs::canonicalize`. All other functions in this module call this
-/// one; no other module in `apl-core` should call `atl_core::jcs` directly.
+/// `atl_core::canonicalize`. All other functions in this module call this
+/// one; no other module in `apl-core` should call `atl_core::canonicalize` directly.
 ///
 /// Per RFC 8785 the output is always valid UTF-8.
 ///
@@ -54,9 +54,21 @@ use crate::core::hash::Hash;
 /// ```
 #[must_use]
 pub fn canonical_bytes(v: &Value) -> Vec<u8> {
-    // `atl_core::jcs::canonicalize` returns a `String`; take its UTF-8 bytes.
-    // Per RFC 8785 the output is always valid UTF-8.
-    atl_core::canonicalize(v).into_bytes()
+    // `atl_core::canonicalize` can fail on NaN or an infinity, which a
+    // `serde_json::Value` cannot hold, so the error is unreachable with the
+    // `serde_json` features this crate enables. The empty fallback is not a
+    // valid canonical form of any value. Callers hash this output directly;
+    // they do not see the error.
+    try_canonical_bytes(v).unwrap_or_default()
+}
+
+/// Fallible form of [`canonical_bytes`]: the one call into `atl-core`.
+///
+/// Returns `None` when `atl-core` refuses the value (RFC 8785 §3.2.2.3: NaN or
+/// an infinity). That is unreachable through `serde_json::Value`; equality
+/// helpers treat it as "not equal" instead of comparing placeholder bytes.
+fn try_canonical_bytes(v: &Value) -> Option<Vec<u8>> {
+    atl_core::canonicalize(v).ok().map(String::into_bytes)
 }
 
 /// Exact-byte equality of the JCS-canonical representations of `a` and `b`.
@@ -82,7 +94,10 @@ pub fn canonical_bytes(v: &Value) -> Vec<u8> {
 /// ```
 #[must_use]
 pub fn canonical_equal(a: &Value, b: &Value) -> bool {
-    canonical_bytes(a) == canonical_bytes(b)
+    match (try_canonical_bytes(a), try_canonical_bytes(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => false,
+    }
 }
 
 /// Canonical equality after stripping the listed top-level fields from each
@@ -332,10 +347,10 @@ mod hash_tests {
     #[test]
     fn matches_sha256_of_atl_jcs_output() {
         // Sanity check: canonical_bytes must produce the same result as
-        // calling atl_core::jcs::canonicalize directly.
+        // calling atl_core::canonicalize directly.
         let v = json!({"b": 1, "a": 2});
         let bytes = canonical_bytes(&v);
-        let from_atl = atl_core::canonicalize(&v).into_bytes();
+        let from_atl = atl_core::canonicalize(&v).unwrap().into_bytes();
         assert_eq!(bytes, from_atl);
 
         let h = canonical_hash(&v);
@@ -385,5 +400,98 @@ mod proptests {
                 canonical_equal_after_strip(&b_val, &a_val, &fields_refs),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod rfc8785_number_tests {
+    use super::*;
+    use crate::core::frame::Frame;
+    use serde_json::{json, Number, Value};
+
+    /// RFC 8785 Appendix B, Table 1: every finite IEEE 754 pattern with its
+    /// ECMAScript form. Built from the bit pattern, so no decimal-literal
+    /// conversion is involved. NaN and Infinity rows are in
+    /// `non_finite_appendix_b_rows_are_not_json_values`.
+    const VECTORS: &[(u64, &str)] = &[
+        (0x0000_0000_0000_0000, "0"),
+        (0x8000_0000_0000_0000, "0"),
+        (0x0000_0000_0000_0001, "5e-324"),
+        (0x8000_0000_0000_0001, "-5e-324"),
+        (0x7fef_ffff_ffff_ffff, "1.7976931348623157e+308"),
+        (0xffef_ffff_ffff_ffff, "-1.7976931348623157e+308"),
+        (0x4340_0000_0000_0000, "9007199254740992"),
+        (0xc340_0000_0000_0000, "-9007199254740992"),
+        (0x4430_0000_0000_0000, "295147905179352830000"),
+        (0x44b5_2d02_c7e1_4af5, "9.999999999999997e+22"),
+        (0x44b5_2d02_c7e1_4af6, "1e+23"),
+        (0x44b5_2d02_c7e1_4af7, "1.0000000000000001e+23"),
+        (0x444b_1ae4_d6e2_ef4e, "999999999999999700000"),
+        (0x444b_1ae4_d6e2_ef4f, "999999999999999900000"),
+        (0x444b_1ae4_d6e2_ef50, "1e+21"),
+        (0x3eb0_c6f7_a0b5_ed8c, "9.999999999999997e-7"),
+        (0x3eb0_c6f7_a0b5_ed8d, "0.000001"),
+        (0x41b3_de43_5555_5553, "333333333.3333332"),
+        (0x41b3_de43_5555_5554, "333333333.33333325"),
+        (0x41b3_de43_5555_5555, "333333333.3333333"),
+        (0x41b3_de43_5555_5556, "333333333.3333334"),
+        (0x41b3_de43_5555_5557, "333333333.33333343"),
+        (0xbecb_f647_612f_3696, "-0.0000033333333333333333"),
+        (0x4314_3ff3_c1cb_0959, "1424953923781206.2"),
+    ];
+
+    fn number(bits: u64) -> Value {
+        Value::Number(Number::from_f64(f64::from_bits(bits)).expect("finite double"))
+    }
+
+    #[test]
+    fn appendix_b_numbers_have_exact_canonical_bytes_and_hash() {
+        for (bits, expected) in VECTORS {
+            let v = number(*bits);
+            assert_eq!(canonical_bytes(&v), expected.as_bytes(), "bits {bits:016x}");
+            let digest = Sha256::digest(expected.as_bytes());
+            assert_eq!(
+                canonical_hash(&v).as_bytes(),
+                digest.as_slice(),
+                "hash, bits {bits:016x}"
+            );
+        }
+    }
+
+    #[test]
+    fn non_finite_appendix_b_rows_are_not_json_values() {
+        // 7fffffffffffffff (NaN) and 7ff0000000000000 (Infinity) are rejected
+        // by RFC 8785; `serde_json` cannot represent them at all.
+        assert!(Number::from_f64(f64::from_bits(0x7fff_ffff_ffff_ffff)).is_none());
+        assert!(Number::from_f64(f64::from_bits(0x7ff0_0000_0000_0000)).is_none());
+    }
+
+    #[test]
+    fn small_exponent_inside_frame_object() {
+        let text = r#"{
+            "version": "1.0",
+            "observer": {"id": "o"},
+            "aspect": ["a"],
+            "invariance": ["i"],
+            "exclusions": ["e"],
+            "procedure": {"tolerance": 1e-7, "unit": "m"},
+            "scope": "s"
+        }"#;
+        let v: Value = serde_json::from_str(text).expect("valid JSON");
+        let frame = Frame::parse(&v).expect("valid frame");
+        let expected = concat!(
+            r#"{"aspect":["a"],"exclusions":["e"],"invariance":["i"],"#,
+            r#""observer":{"id":"o"},"procedure":{"tolerance":1e-7,"unit":"m"},"#,
+            r#""scope":"s","version":"1.0"}"#
+        );
+        assert_eq!(canonical_bytes(&frame.raw), expected.as_bytes());
+        let digest = Sha256::digest(expected.as_bytes());
+        assert_eq!(frame.canonical_hash().as_bytes(), digest.as_slice());
+    }
+
+    #[test]
+    fn hash_of_single_number_matches_sha256_of_ecmascript_form() {
+        let expected = Sha256::digest(b"1e-7");
+        assert_eq!(canonical_hash(&json!(1e-7)).as_bytes(), expected.as_slice());
     }
 }

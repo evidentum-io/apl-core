@@ -3,7 +3,7 @@ members = ["apl-ai-eval"]
 
 [package]
 name = "apl-core"
-version = "0.20.0"
+version = "0.21.0"
 edition = "2021"
 rust-version = "1.92.0"
 license = "Apache-2.0"
@@ -15,9 +15,9 @@ categories = ["cryptography", "data-structures"]
 [dependencies]
 # Peer crate: carrier reference + JCS implementation.
 # apl-core uses atl-core for:
-#   - `atl_core::jcs::canonicalize` / `canonicalize_and_hash`
+#   - `atl_core::canonicalize`
 #   - reference carrier model only; the actual CarrierVerifier impl lives in apl-cli.
-atl-core = "0.23"
+atl-core = "0.30"
 
 # JSON and serialization.
 serde = { version = "1", features = ["derive"] }
